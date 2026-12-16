@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050b22">
+<title>PAIR ON ICE 2026 - ペアスケート・チャレンジ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ui/lab.css">
+<script type="importmap">
+{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="glitter" aria-hidden="true"></div>
+<div id="vignette" aria-hidden="true"></div>
+
+<div id="app">
+
+  <!-- ========== TITLE ========== -->
+  <section class="screen active" id="s-title">
+    <div class="title-wrap">
+      <div class="on-air"><i></i>LIVE FROM THE ICE</div>
+      <div class="year-tag">2026</div>
+      <h1 class="logo"><span class="l1">PAIR</span><span class="l2">ON</span><span class="l3">ICE</span></h1>
+      <p class="subtitle">ペアスケート採点バトル</p>
+      <div class="title-btns">
+        <button class="btn big" id="btn-start">スタート</button>
+        <button class="btn ghost" id="btn-lab">学習ラボ</button>
+      </div>
+      <div class="tbadge-row"><span class="tbadge"><i></i>Adaption で学習した AI が採点・実況</span></div>
+      <div class="tstats" id="title-stats"></div>
+      <p class="fine">写真は端末の中だけで処理されます。実在の選手・大会とは関係のないオリジナルです。</p>
+    </div>
+  </section>
+
+  <!-- ========== CAMERA ========== -->
+  <section class="screen" id="s-camera">
+    <div class="glass panel cam-panel">
+      <h2 class="h2"><i class="step-no">1</i>あなたの顔を撮る</h2>
+      <div class="cam-stage" id="cam-stage">
+        <video id="cam" playsinline muted></video>
+        <canvas id="preview" width="512" height="512"></canvas>
+        <div class="guide"></div>
+        <div class="count" id="cam-count"></div>
+        <div class="flash" id="flash"></div>
+      </div>
+      <p class="msg" id="cam-msg">顔を円の中に</p>
+      <div class="row" id="cam-live">
+        <button class="btn" id="btn-shoot">撮影（3秒）</button>
+        <label class="btn ghost file">写真をえらぶ<input type="file" accept="image/*" id="file" hidden></label>
+        <button class="btn ghost" id="btn-noface">顔なしで進む</button>
+      </div>
+      <div id="cam-review" hidden>
+        <label class="switch"><input type="checkbox" id="yc-toggle" checked><span class="knob"></span><b>YouCam で整える</b></label>
+        <button class="btn ghost small" id="btn-before">長押しでビフォー</button>
+        <p class="fine" id="yc-note"></p>
+        <div class="row">
+          <button class="btn ghost" id="btn-retake">撮り直す</button>
+          <button class="btn" id="btn-ok">この顔でOK</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== REVEAL ========== -->
+  <section class="screen" id="s-reveal">
+    <div class="reveal-box"><canvas id="rv-face" width="200" height="200"></canvas><h2>これがあなた</h2><button class="btn" id="btn-rv">OK</button></div>
+  </section>
+
+  <!-- ========== ROLE ========== -->
+  <section class="screen scroll" id="s-role">
+    <div class="glass panel role-panel">
+      <h2 class="h2"><i class="step-no">2</i>役をえらぶ</h2>
+      <div class="role-top">
+        <canvas id="face-prev" width="160" height="160"></canvas>
+        <label class="field">ペア名
+          <input id="pair-name" maxlength="14" value="ニュースター・ペア" autocomplete="off">
+        </label>
+      </div>
+      <div class="role-cards">
+        <button class="role-card sel" data-role="lifter">
+          <span class="role-glyph">LIFT</span>
+          <b>持ち上げる側</b>
+          <small>支える・投げる</small>
+        </button>
+        <button class="role-card" data-role="flyer">
+          <span class="role-glyph">FLY</span>
+          <b>跳ぶ側</b>
+          <small>投げられて回る</small>
+        </button>
+      </div>
+      <div class="row"><button class="btn" id="btn-role-next">まずお手本を見る</button><button class="btn ghost" id="btn-role-skip">すぐ遊ぶ</button></div>
+    </div>
+  </section>
+
+  <!-- ========== BUILDER ========== -->
+  <section class="screen scroll" id="s-builder">
+    <div class="builder">
+      <div class="glass panel b-head">
+        <h2 class="h2"><i class="step-no">遊</i>演技をつくる</h2>
+        <p class="msg">あと <b id="need">7</b> つ<span id="b-stats" class="bstats"></span></p>
+      </div>
+      <div class="b-sticky glass" id="b-sticky">
+        <div class="slots" id="slots" role="list"></div>
+        <div class="b-mid">
+          <div class="fc-stats">
+            <div><small>基礎点</small><b id="fc-bv">0.00</b></div>
+            <div><small>期待得点</small><b id="fc-exp">0.00</b></div>
+            <div><small>スタミナ残り</small><b id="fc-sta">100</b></div>
+            <div><small>リスク</small><b id="fc-risk" class="risk low">--</b></div>
+          </div>
+          <div class="fc-bar" id="fc-bar"></div>
+        </div>
+        <div class="b-btns">
+          <button class="btn ghost small" id="btn-auto">おまかせ</button>
+          <button class="btn ghost small" id="btn-clear">クリア</button>
+          <button class="btn ghost small" id="btn-b-watch">お手本を見る</button>
+          <button class="btn small" id="btn-perform" disabled>演技スタート</button>
+        </div>
+      </div>
+      <div class="cards-wrap">
+        <div class="ctools">
+          <div class="seg" id="ftabs"></div>
+          <label class="sortl">並び替え
+            <select id="sort"><option value="std">標準</option><option value="bv">基礎点が高い順</option><option value="rate">成功率が高い順</option><option value="st">スタミナが軽い順</option></select>
+          </label>
+        </div>
+        <div class="cards" id="cards"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== WATCH (見る) ========== -->
+  <section class="screen" id="s-watch">
+    <div class="sbug w">
+      <div class="sb-tag">お手本</div>
+      <div class="sb-main"><b id="w-pair">お手本ペア</b></div>
+      <div class="sb-cell"><small>技</small><b id="w-prog">0 / 7</b></div>
+      <div class="sb-cell gold"><small>予想の当たり</small><b id="w-hit">0</b></div>
+    </div>
+    <div class="banner" id="w-banner"><small id="w-type"></small><h2 id="w-name"></h2><p id="w-desc"></p></div>
+    <div class="predict glass" id="predict" hidden>
+      <div class="pq"><small id="pq-s">見たままで OK</small><b id="pq-t">今の技、どう見えた？</b></div>
+      <div class="pbtns" id="pbtns"></div>
+      <p class="hint" id="p-hint"></p>
+    </div>
+    <div class="pres" id="pres"></div>
+    <div class="cap" id="cap-w"><span class="live">実況</span><span class="ct"></span></div>
+    <div class="bigcount" id="w-count"></div>
+    <div class="glass panel wsum" id="wsum" hidden></div>
+  </section>
+
+  <!-- ========== PERFORM ========== -->
+  <section class="screen" id="s-perform">
+    <div class="sbug">
+      <div class="sb-tag">PAIR ON ICE</div>
+      <div class="sb-main"><canvas class="fbadge" id="hud-face" width="96" height="96"></canvas><b id="hud-pair">PAIR</b></div>
+      <div class="sb-cell"><small>技</small><b id="hud-prog">0 / 7</b></div>
+      <div class="sb-cell gold"><small>TES</small><b id="tes">0.00</b></div>
+      <div class="sb-sta"><small>スタミナ</small><div class="bar"><i id="sta-fill"></i></div><b id="sta-num">100</b></div>
+      <div class="sb-cell combo" id="combo"><small>COMBO</small><b id="combo-n">0</b></div>
+    </div>
+    <div class="banner" id="banner"><small id="bn-type"></small><h2 id="bn-name"></h2><p id="bn-desc"></p></div>
+    <div class="qte" id="qte"><div class="target"></div><div class="ring" id="ring"></div><span id="qte-label">TAP</span></div>
+    <div class="lane" id="lane"><span class="lane-label">拍に合わせてタップ</span><div class="hitline"></div><div id="markers"></div></div>
+    <div class="cap" id="cap-p"><span class="live">実況</span><span class="ct"></span></div>
+    <div id="pops"></div>
+    <div class="bigcount" id="bigcount"></div>
+    <div class="tap-hint">タップ / Space</div>
+    <div class="pause-ov" id="pause" hidden>
+      <div class="glass panel">
+        <h2 class="h2">一時停止</h2>
+        <div class="row"><button class="btn" id="btn-resume">つづける</button><button class="btn ghost" id="btn-quit">やめてタイトルへ</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== REPLAY (見直す) ========== -->
+  <section class="screen" id="s-replay">
+    <div class="rp-top"><div class="chips" id="chips"></div></div>
+    <div class="rp-label" id="rp-label">自分の演技</div>
+    <div class="rp-lower" id="rp-watch"></div>
+    <div class="rp-side glass" id="rp-side">
+      <div class="tabs" id="rp-tabs" role="tablist">
+        <button data-t="judge" class="on" role="tab">ジャッジ席</button>
+        <button data-t="cmp" role="tab">学習前後</button>
+        <button data-t="guess" role="tab">予想</button>
+        <button data-t="ask" role="tab">質問</button>
+      </div>
+      <div class="pane on" id="pane-judge" role="tabpanel"><div id="jbox"></div><div id="jevi"></div></div>
+      <div class="pane" id="pane-cmp" role="tabpanel"><div id="cbox"></div><div id="cevi"></div></div>
+      <div class="pane" id="pane-guess" role="tabpanel"><div id="gbox"></div><div class="row"><button class="btn small" id="g-next" hidden>つぎの技へ</button></div><div id="gstat" class="gstat"></div></div>
+      <div class="pane" id="pane-ask" role="tabpanel">
+        <div class="chat-log" id="chat-log"></div>
+        <div class="qchips" id="qchips"><button>この技は何？</button><button>どうしたら成功？</button><button>なぜこの点？</button></div>
+        <form class="chat-in" id="chat-form"><input id="chat-input" placeholder="質問を入力" maxlength="80" autocomplete="off"><button class="btn small" type="submit">送る</button></form>
+      </div>
+    </div>
+    <div class="measure" id="measure" hidden></div>
+    <div class="rp-ctrl glass">
+      <button class="ib" id="rp-prev" title="前の技へ">&#9198;</button>
+      <button class="ib main" id="rp-play" title="再生 / 一時停止">一時停止</button>
+      <div class="seg" id="rp-speed"><button data-v="0.25">0.25x</button><button data-v="0.5">0.5x</button><button data-v="1" class="on">1x</button></div>
+      <div class="seg" id="rp-mode"><button data-v="mine" class="on">自分</button><button data-v="ideal">成功例</button></div>
+      <div class="seg" id="rp-cam"><button data-v="broadcast" class="on">中継</button><button data-v="judge">ジャッジ席</button><button data-v="close">寄り</button><button data-v="top">真上</button></div>
+      <button class="ib eye" id="rp-eye" aria-pressed="false" hidden>判定の目</button>
+      <button class="btn small" id="rp-next">得点発表へ</button>
+    </div>
+  </section>
+
+  <!-- ========== KISS & CRY ========== -->
+  <section class="screen" id="s-kc">
+    <div class="kc">
+      <div class="kc-sign"><span>KISS</span><i>&amp;</i><span>CRY</span></div>
+      <div class="kc-board" id="kc-board">
+        <div class="kc-row"><span>技術点 <small>TES</small></span><b id="kc-tes">--</b></div>
+        <div class="kc-row"><span>演技構成点 <small>PCS</small></span><b id="kc-pcs">--</b></div>
+        <div class="kc-row"><span>減点</span><b id="kc-ded">--</b></div>
+        <div class="kc-total"><small>TOTAL</small><b id="kc-total">0.00</b></div>
+      </div>
+      <div class="kc-btns"><button class="btn" id="kc-next" hidden>点数表を見る</button></div>
+    </div>
+  </section>
+
+  <!-- ========== RESULT (わかる) ========== -->
+  <section class="screen scroll" id="s-result">
+    <div class="result-col">
+      <div class="glass panel sheet" id="sheet">
+        <div class="sheet-head"><small>SCORE SHEET</small><h2 id="sheet-title">点数表</h2></div>
+        <table class="tbl" id="tbl"><thead><tr><th>#</th><th>技</th><th>得点</th><th></th></tr></thead><tbody id="tbody"></tbody></table>
+        <div class="sum-row" id="r-tes"><span>技術点 TES</span><b>0.00</b></div>
+        <div class="pcs" id="r-pcs"></div>
+        <div class="sum-row" id="r-ded"><span>減点</span><b>0.00</b></div>
+        <div class="total" id="r-total"><small>TOTAL</small><b>0.00</b></div>
+        <div class="comm"><small>AI 解説<span class="tbadge mini"><i></i>Adaption</span></small><p id="comm-text"></p></div>
+        <div class="row"><button class="btn ghost small" id="btn-detail">くわしく</button></div>
+      </div>
+      <div class="glass panel adv" id="adv" hidden><h3>構成点を上げるには</h3><div class="advcards" id="adv-list"></div></div>
+      <div class="glass panel how" id="how" hidden><h3>スケートの見方 3つ</h3><ol id="how-list"></ol></div>
+      <div class="glass panel title-card" id="title-card" hidden></div>
+      <div class="glass panel" id="res-btns" hidden><div class="row">
+        <button class="btn" id="btn-retry">もう一度</button>
+        <button class="btn ghost" id="btn-rebuild">構成し直す</button>
+        <button class="btn ghost" id="btn-rereplay">見直す</button>
+        <button class="btn ghost" id="btn-res-lab">学習ラボ</button>
+        <button class="btn ghost" id="btn-home">タイトルへ</button>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- ========== LAB (学習ラボ) ========== -->
+  <section class="screen scroll" id="s-lab">
+    <div class="lab-wrap"><div id="lab-root"></div><div class="row"><button class="btn ghost" id="lab-back">もどる</button></div></div>
+  </section>
+</div>
+
+<div id="wipe" class="wipe" aria-hidden="true"><b>REPLAY</b></div>
+<div id="toast" class="toast" hidden></div>
+<button class="fab skip" id="btn-skip" hidden>スキップ &raquo;</button>
+<div id="steps" hidden><span data-s="0">見る</span><i>&rsaquo;</i><span data-s="1">遊ぶ</span><i>&rsaquo;</i><span data-s="2">見直す</span><i>&rsaquo;</i><span data-s="3">わかる</span></div>
+<button class="fab voice" id="btn-voice" aria-label="実況の声" hidden>声 OFF</button>
+<button class="fab" id="btn-mute" aria-label="音">音 ON</button>
+<button class="bigpause" id="btn-pause" aria-label="一時停止 (P)" hidden><u class="pbars"></u></button>
+<div id="pauseicon" class="pauseicon" aria-hidden="true"></div>
+<div id="tag" class="ptag" hidden><b id="tag-n">あなた</b><i></i></div>
+<div id="who" class="who" hidden><canvas id="who-face" width="96" height="96"></canvas><b id="who-n"></b></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

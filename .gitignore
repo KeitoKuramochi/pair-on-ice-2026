@@ -1,0 +1,21 @@
+# 非公開（実名・字幕・採点表の原本）
+data_private/
+research/protocols/pdf/
+research/protocols/idx/
+research/protocols/fetch.log
+research/videos.csv
+research/videos.md
+# 主催者の配布資料
+*.pptx
+*.pdf
+# 採用しなかった案・旧版
+maze/
+dataset_maze/
+dataset/
+学習データ見本.csv
+.gitignore.protocols_note
+# その他
+.env
+.env.*
+node_modules/
+.DS_Store

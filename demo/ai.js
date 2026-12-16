@@ -1,0 +1,197 @@
+// ai.js - Adaption / YouCam への窓口（ブラウザ側）。
+// 鍵はブラウザに出さない。server.mjs（node server.mjs）が /api/* を中継し、
+// 鍵なし・サーバーなし・失敗のときは、すべて game.js のルールベースに落ちる（画面は止まらない）。
+import * as G from './game.js';
+import { ELEMENTS } from './data.js';
+import { enhanceFace as mockEnhanceFace } from './youcam.js';
+import { judgePanel, compareModels } from './lab/lab.js';
+
+const TIMEOUT_MS = { ask: 15000, pcs: 8000, commentary: 10000, advice: 8000, live: 20000, judge: 12000, youcam: 60000 };
+
+async function api(path, body, { raw = false, timeout = 10000 } = {}) {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    const res = await fetch(path, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': raw ? body.type || 'application/octet-stream' : 'application/json' },
+      body: raw ? body : JSON.stringify(body),
+    });
+    clearTimeout(t);
+    if (!res.ok) return null;                 // 503（鍵なし）や 404（python http.server）は落とす
+    return raw ? await res.blob() : await res.json();
+  } catch (e) { return null; }
+}
+
+// 実際にモデルを使えているかの目安（画面のバッジ用）。最後に成功した経路を持つ
+export const status = { ask: 'rule', pcs: 'rule', commentary: 'rule', advice: 'rule', live: 'rule', judge: 'rule', youcam: 'mock' };
+
+// ---------- 質問タイム ----------
+// context = { el, row, result, scores }（いま見ている技と採点表。どれも省略可）
+function contextText(c = {}) {
+  const parts = [];
+  if (c.el) parts.push(`いま見ている技: ${c.el.id}（${c.el.name}）／種類: ${c.el.type}／基礎点 ${c.el.bv}／説明: ${c.el.desc}`);
+  if (c.row) parts.push(`この技の結果: 出来栄え ${c.row.goe}／出来栄え点 ${c.row.goeScore}／得点 ${c.row.total}／転倒 ${c.row.fall ? 'あり' : 'なし'}`);
+  if (c.scores) {
+    const s = c.scores;
+    parts.push(`採点表: 技術点 ${s.tes}／演技構成点 ${s.pcs.total}（スケーティング技術 ${s.pcs.ss}・構成 ${s.pcs.co}・表現 ${s.pcs.pr}）／減点 ${s.deductions}／合計 ${s.total}`);
+    parts.push('各技: ' + s.rows.map((r) => `${r.id} 出来栄え${r.goe}`).join('、'));
+  }
+  return parts.join('\n');
+}
+
+function ruleAnswer(q, c = {}) {
+  const el = c.el;
+  if (!el) return 'まず気になる技を選んでください。技ごとに、基礎点・出来栄え・「ここを見る」のポイントを説明できます。';
+  const q1 = String(q || '');
+  if (/減点|なぜ|どうして|低い|下が/.test(q1) && c.row) return G.explainRow(c.row, el, c.result);
+  if (/成功|どうしたら|コツ|うまく|決め/.test(q1)) return `${el.name}を成功させるポイントは、${el.tips}。見るべき点は次の 3 つです。` + G.watchPoints(el).map((t, i) => `(${i + 1}) ${t}`).join(' ');
+  if (/点|基礎/.test(q1) && c.row) return G.explainRow(c.row, el, c.result);
+  return `${el.name}は、${el.desc}。基礎点は ${el.bv.toFixed(2)} です。ここを見ると分かりやすいです：` + G.watchPoints(el).map((t, i) => `(${i + 1}) ${t}`).join(' ');
+}
+
+export async function askQuestion(question, context) {
+  const j = await api('/api/ask', { question: String(question).slice(0, 400), context: contextText(context) }, { timeout: TIMEOUT_MS.ask });
+  if (j && j.text) { status.ask = 'adaption'; return j.text; }
+  status.ask = 'rule';
+  return ruleAnswer(question, context);
+}
+
+// ---------- 演技構成点 ----------
+// → { ss, co, pr, reasons:{ss,co,pr}, source:'adaption'|'rule' }
+export async function scorePCS(log) {
+  const j = await api('/api/pcs', { prompt: G.pcsPrompt(log) }, { timeout: TIMEOUT_MS.pcs });
+  const p = j && G.parsePCSCompletion(j.text);
+  if (p) {
+    const base = G.computeScores(log), rule = G.explainPCS(base.pcs, log);
+    status.pcs = 'adaption';
+    return { ss: p.ss, co: p.co, pr: p.pr, reasons: { ss: p.reasons.ss || rule.ss, co: p.reasons.co || rule.co, pr: p.reasons.pr || rule.pr }, source: 'adaption' };
+  }
+  status.pcs = 'rule';
+  const base = G.computeScores(log);
+  return { ss: base.pcs.ss, co: base.pcs.co, pr: base.pcs.pr, reasons: G.explainPCS(base.pcs, log), source: 'rule' };
+}
+
+// ---------- 解説（総合）----------
+export async function commentaryFor(scores, log) {
+  const j = await api('/api/commentary', { prompt: G.commentaryPrompt(scores, log) }, { timeout: TIMEOUT_MS.commentary });
+  if (j && j.text) {
+    const lines = j.text.split(/(?<=[。！？])/).map((s) => s.trim()).filter(Boolean);
+    if (lines.length >= 2) { status.commentary = 'adaption'; return lines.slice(0, 6); }
+  }
+  status.commentary = 'rule';
+  return G.commentary(scores, log);
+}
+
+// ---------- 演技構成点のアドバイス ----------
+export async function advicePCS(scores, log) {
+  const j = await api('/api/advice', { prompt: G.advicePrompt(log) }, { timeout: TIMEOUT_MS.advice });
+  const a = j && G.parseAdviceCompletion(j.text);
+  if (a) { status.advice = 'adaption'; return a.slice(0, 4); }
+  status.advice = 'rule';
+  return G.adviceForPCS(scores, log);
+}
+
+// ---------- 実況 ----------
+// 事前生成の代わりに常に使える、遅延ゼロの結果（ルールベース）。
+// PRECOMPUTED_LIVE[elementId][kind] = 実況 1 行の配列（3 種類ずつ）。
+export const PRECOMPUTED_LIVE = {};
+for (const el of ELEMENTS) {
+  PRECOMPUTED_LIVE[el.id] = {};
+  for (const kind of Object.keys(G.KIND_RESULT)) {
+    PRECOMPUTED_LIVE[el.id][kind] = [0, 1, 2].map((v) => G.liveCall(el, G.KIND_RESULT[kind], { index: 1, total: 7, stamina: 100, combo: 0, variant: v }));
+  }
+}
+
+function programEls(program) {
+  return program.map((p) => (typeof p === 'string' ? ELEMENTS.find((e) => e.id === p) : p)).filter(Boolean);
+}
+// 同期・遅延ゼロ。位置（冒頭・最後）も反映した実況をルールベースで返す
+export function liveLinesNow(program) {
+  const els = programEls(program), out = {};
+  els.forEach((el, i) => {
+    out[el.id] = {};
+    for (const kind of Object.keys(G.KIND_RESULT)) {
+      out[el.id][kind] = [0, 1, 2].map((v) => G.liveCall(el, G.KIND_RESULT[kind], { index: i, total: els.length, stamina: 100, combo: 0, variant: v }));
+    }
+  });
+  return out;
+}
+
+// 演技が始まる前に呼んで事前生成。→ { [elementId]: { perfect:[], good:[], wobble:[], fall:[] } }
+// モデルの行が取れた分だけ先頭に足し、残りはルールベース。待たせず使うなら先に liveLinesNow を使う。
+export async function liveLines(program) {
+  const els = programEls(program), out = liveLinesNow(program);
+  const jobs = [];
+  els.forEach((el, i) => {
+    for (const kind of Object.keys(G.KIND_RESULT)) {
+      jobs.push({ id: el.id, kind, prompt: G.livePrompt(el, G.KIND_RESULT[kind], { index: i, total: els.length, stamina: 100, combo: 0 }) });
+    }
+  });
+  const j = await api('/api/live', { prompts: jobs.map((x) => x.prompt) }, { timeout: TIMEOUT_MS.live });
+  if (j && Array.isArray(j.lines)) {
+    let n = 0;
+    jobs.forEach((job, k) => {
+      const line = j.lines[k];
+      if (line && typeof line === 'string') { out[job.id][job.kind].unshift(line.trim()); n++; }
+    });
+    if (n) status.live = 'adaption';
+  } else status.live = 'rule';
+  return out;
+}
+
+// 実況の 1 行を選ぶ（lines = liveLines/liveLinesNow の結果）。なければ liveCall。
+export function pickLive(lines, el, result, ctx = {}) {
+  const arr = lines && lines[el.id] && lines[el.id][G.liveKind(result)];
+  return arr && arr.length ? arr[(ctx.index || 0) % arr.length] : G.liveCall(el, result, ctx);
+}
+
+// ---------- 顔（YouCam AI Photo Enhance, scale=1）----------
+function toCanvas(bitmap) {
+  const c = document.createElement('canvas'); c.width = bitmap.width; c.height = bitmap.height;
+  c.getContext('2d').drawImage(bitmap, 0, 0); return c;
+}
+export async function enhanceFace(canvas) {
+  try {
+    const maxSide = 1024, k = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+    const c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+    const out = blob && await api('/api/youcam', blob, { raw: true, timeout: TIMEOUT_MS.youcam });
+    if (out) { status.youcam = 'youcam'; return toCanvas(await createImageBitmap(out)); }
+  } catch (e) { /* モックへ */ }
+  status.youcam = 'mock';
+  return mockEnhanceFace(canvas);
+}
+
+// ---------- AI ジャッジ席（S1）：学習モデルに出来栄えを出させ、9 人の審判の点にする ----------
+// ex = { grade, stamina }（任意）。モデルが答えられない・範囲外・失敗のときはルール（judgePanel の既定）。
+// → judgePanel() と同じ形（model:'tuned'|'rule'）
+export async function judgeElement(el, result, ex = {}) {
+  const j = await api('/api/judge', { prompt: G.judgePrompt(el, result, ex), which: 'tuned', kind: 'judge' }, { timeout: TIMEOUT_MS.judge });
+  const p = j && G.parseJudgeCompletion(j.text);
+  if (p && p.inRange) { status.judge = 'adaption'; return judgePanel(el, result, { goe: p.goe, model: 'tuned', reason: p.reason }); }
+  status.judge = 'rule';
+  return judgePanel(el, result);
+}
+
+// ---------- 学習前/後の比較（S2）：両方のモデルをその場で呼ぶ ----------
+// 4 つとも取れたら sample:false・source:'adaption'。1 つでも取れなければ lab の見本/実測済み出力（compareModels、sample を正直に返す）
+export async function compareLive(el, result, ex = {}) {
+  const fallback = compareModels(el, result);
+  const jp = G.judgePrompt(el, result, ex), lp = G.livePrompt(el, result, { index: ex.index ?? 0, total: ex.total ?? 7, stamina: ex.stamina ?? 100, combo: ex.combo ?? 0 });
+  const [tj, bj, tl, bl] = await Promise.all([
+    api('/api/judge', { prompt: jp, which: 'tuned', kind: 'judge' }, { timeout: TIMEOUT_MS.judge }),
+    api('/api/judge', { prompt: jp, which: 'base', kind: 'judge' }, { timeout: TIMEOUT_MS.judge }),
+    api('/api/judge', { prompt: lp, which: 'tuned', kind: 'live' }, { timeout: TIMEOUT_MS.judge }),
+    api('/api/judge', { prompt: lp, which: 'base', kind: 'live' }, { timeout: TIMEOUT_MS.judge }),
+  ]);
+  const pt = tj && G.parseJudgeCompletion(tj.text), pb = bj && G.parseJudgeCompletion(bj.text);
+  if (!(pt && pb && tl?.text && bl?.text)) return fallback;
+  const mk = (p, line) => {
+    const o = { goe: p.goe, line: line.trim(), judge: p.reason || '' };
+    if (!Number.isInteger(o.goe) || o.goe < -5 || o.goe > 5) o.issues = ['範囲外']; else o.issues = [];
+    return o;
+  };
+  return { base: mk(pb, bl.text), tuned: mk(pt, tl.text), truth: fallback.truth, sample: false, source: 'adaption' };
+}

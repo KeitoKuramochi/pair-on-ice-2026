@@ -1,0 +1,27 @@
+{
+ "seed": 2026,
+ "trainEvents": 26,
+ "realGoePool": {
+  "train": 5222,
+  "eval": 698
+ },
+ "realPcsPool": {
+  "train": 588,
+  "eval": 79
+ },
+ "baseline": {
+  "realGoe": {
+   "evalN": 698,
+   "mae_always0": 1.827,
+   "mae_trainMean": 1.54,
+   "mae_fallOrPerCodeMean": 1.09
+  },
+  "realPcs": {
+   "evalN": 79,
+   "mae_trainMean": 0.812,
+   "mae_linearOnAvgGoe": 0.401
+  }
+ },
+ "knowledgeFacts": 260,
+ "knowledgeTentative": 60
+}

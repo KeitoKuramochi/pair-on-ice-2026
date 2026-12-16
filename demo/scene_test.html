@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><title>scene test</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{width:100vw;height:100vh;display:block}</style>
+<script>window.__e=[];window.addEventListener("error",e=>{window.__e.push(e.message+" "+(e.filename||"").split("/").pop()+":"+e.lineno);document.title="ERR "+window.__e[0]});</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+import { createScene } from './scene.js';
+const q = new URLSearchParams(location.search);
+const errs = [];
+window.addEventListener('error', e => { errs.push(String(e.message)+' '+(e.filename||'')+':'+e.lineno); document.title='ERR '+errs[0]; });
+window.addEventListener('unhandledrejection', e => { errs.push(String(e.reason&&e.reason.stack||e.reason)); document.title='ERR '+errs[0]; });
+try {
+const api = createScene(document.getElementById('c'));
+window.api = api;
+if (q.get('photo')) { const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0,0,0,400); gr.addColorStop(0,'#7fb6e8'); gr.addColorStop(1,'#d8ecff'); g.fillStyle = gr; g.fillRect(0,0,400,400);
+  g.fillStyle='#e9b48f'; g.beginPath(); g.ellipse(200,215,115,145,0,0,7); g.fill(); g.fillStyle='#2b1a10'; g.beginPath(); g.ellipse(200,120,125,80,0,Math.PI,0); g.fill();
+  g.fillStyle='#fff'; for (const x of [150,250]) { g.beginPath(); g.ellipse(x,200,26,17,0,0,7); g.fill(); } g.fillStyle='#1d3b6b'; for (const x of [150,250]) { g.beginPath(); g.arc(x,200,11,0,7); g.fill(); }
+  g.strokeStyle='#a33'; g.lineWidth=9; g.beginPath(); g.arc(200,265,45,0.2,2.9); g.stroke(); g.strokeStyle='#4a2a18'; g.lineWidth=9; g.beginPath(); g.moveTo(120,160); g.lineTo(175,150); g.moveTo(225,150); g.lineTo(280,160); g.stroke();
+  api.setFace(c); }
+const mode = q.get('mode') || 'perform', el = q.get('el'), at = parseFloat(q.get('at') || '1');
+api.setMode(mode);
+if (q.get('pair')) api.setPair(q.get('pair'));
+if (q.get('cam')) api.setCamera(q.get('cam'));
+if (q.get('ts')) api.setTimeScale(+q.get('ts'));
+if (q.get('focus')) api.focusFace(true);
+if (q.get('fc')) api.setFaceCams(true);
+if (q.get('role')) api.setRole(q.get('role'));
+if (q.get('quality')) api.setQuality(q.get('quality'));
+if (q.get('big')) api.setBigScreen(q.get('big'));
+if (q.get('crowd')) api.crowd(+q.get('crowd'));
+// 顔キャンバス（キス＆クライ用）
+const faceCv = document.createElement('canvas'); faceCv.width = 640; faceCv.height = 360;
+{ const g = faceCv.getContext('2d'); const gr = g.createLinearGradient(0,0,640,360); gr.addColorStop(0,'#2a1050'); gr.addColorStop(1,'#d4457d'); g.fillStyle = gr; g.fillRect(0,0,640,360);
+  g.fillStyle = '#fff'; g.font = '900 120px sans-serif'; g.textAlign = 'center'; g.fillText('148.32', 320, 190); g.font = '900 40px sans-serif'; g.fillText('TOTAL SCORE', 320, 260); }
+if (q.get('kc')) api.kissAndCry(q.get('kc') === 'face' ? null : faceCv, true);
+if (q.get('eye')) api.judgeEye(q.get('eye') === '1' ? null : q.get('eye'), true);
+if (q.get('cine')) api.cinematic(q.get('cine'));
+if (q.get('glide')) api.glide(+q.get('glide'));
+const dbgCam = () => { if (q.get('az')) api._dbgCam({ az: +q.get('az'), dist: +(q.get('d')||5), h: +(q.get('h')||0.5), ty: +(q.get('ty')||1) }); };
+if (el) {
+  api.playElement(el, { success: q.get('ok') !== '0', fall: q.get('fall') === '1', seed: q.get('seed') ? +q.get('seed') : 5 });
+  if (q.get('freeze')) {
+    api._freeze(true);
+    dbgCam();
+    const n = Math.round(at * 60); for (let i = 0; i < n; i++) api._step(1/60);
+    let m = null;
+    if (q.get('fa')) { m = api.freezeAt(q.get('fa')); for (let i = 0; i < 4; i++) api._step(0); }
+    api._render(); document.title = 'READY ' + errs.length + ' ' + JSON.stringify(m || api.getPlayerScreenPos()) + (q.get('info') ? JSON.stringify(api._info()) : '');
+  }
+} else if (q.get('freeze')) {
+  api._freeze(true);
+  dbgCam();
+  for (let i = 0; i < Math.round(at*60); i++) api._step(1/60);
+  if (mode==='result' && q.get('cel')) api.celebrate();
+  for (let i = 0; i < (q.get('cel')?30:0); i++) api._step(1/60);
+  api._render(); document.title = 'READY ' + errs.length + ' ' + JSON.stringify(api.getPlayerScreenPos());
+}
+} catch (e) { document.title = 'ERR ' + e.stack; errs.push(e.stack); }
+</script></body></html>
