@@ -1,0 +1,85 @@
+element_type,error,reduction_min,reduction_max,start_goe_max_plus2
+all,Elements executed fully or partly when music is not playing,-1,-4,
+all,Fall,-5,-5,
+lift,Serious problems in the descent of the lift,-3,-4,yes
+lift,Serious problems in the lifting process,-3,-3,yes
+lift,Woman starts or lands on two feet,-2,-2,
+lift,Slight problems in the descent of the lift,-1,-2,
+lift,Slight problems in the lifting process,-1,-2,
+lift,Touch down with the free foot,-1,-1,
+lift,"Long preparation, poor take-off",-1,-3,
+lift,Too long getting into position or variation,-1,-3,
+lift,"Poor, awkward position in the air or landing",-1,-3,
+lift,Poor speed and/or ice coverage,-1,-3,
+lift,Poor turns by man and/or stops in rotation,-1,-3,
+lift,Weak landing,-1,-3,
+twist,Serious problems on the catch,-3,-4,yes
+twist,"Downgraded, sign <<",-2,-4,yes
+twist,Woman lands on two feet,-2,-3,yes
+twist,Touch down with the free foot,-1,-1,
+twist,"Poor take-off (scratching, poor speed, no toe-pick)",-1,-3,
+twist,Poor height or distance,-1,-3,
+twist,Long preparation,-1,-2,
+twist,Slight problems on the catch,-1,-2,
+twist,"Weak landing (poor speed, bad positions)",-1,-2,
+jump_throw,"Downgraded, sign <<",-3,-4,yes
+jump_throw,"Multiple ""q"" signs in jump combo/seq",-3,-4,yes
+jump_throw,Landing on two feet,-3,-4,yes
+jump_throw,Stepping out of landing,-3,-4,yes
+jump_throw,Unequal number of revs by partners in 2 jumps,-3,-4,yes
+jump_throw,2 three turns between jumps,-3,-4,yes
+jump_throw,"Wrong edge take-off F/Lz, sign ""e""",-2,-4,yes
+jump_throw,Poor take-off,-2,-4,yes
+jump_throw,Unequal number of revs by partners in 1 jump,-1,-2,yes
+jump_throw,"Under-rotated, sign <",-2,-3,
+jump_throw,Touch down with both hands,-2,-3,
+jump_throw,Euler executed as step over,-2,-3,
+jump_throw,"FS: Jump with no value in combo/seq, not with *",-2,-3,要確認
+jump_throw,"Poor speed, height, distance, air position",-1,-3,
+jump_throw,Big distance between partners (solo jumps),-1,-3,
+jump_throw,Lack of unison,-1,-3,
+jump_throw,Loss of flow/direction/rhythm between jumps,-1,-3,
+jump_throw,"Weak landing, scratching, or wrong edge in landing",-1,-3,
+jump_throw,Long preparation,-1,-3,
+jump_throw,"Landed on the quarter, sign ""q""",-2,-2,
+jump_throw,Change of edge between jumps,-1,-2,
+jump_throw,Touch down with one hand or free foot,-1,-2,
+jump_throw,"Unclear edge take-off F/Lz, sign ""!""",-1,-2,
+jump_throw,Man's poor position at take-off (throw jump),-1,-2,
+jump_throw,"Less than quarter missing, no sign",-1,-1,
+jump_throw,"Unclear edge take-off F/Lz, no sign",-1,-1,
+spin,Missing 3 or more revs,-3,-4,yes
+spin,Change of foot poorly done,-2,-3,yes
+spin,Poor fly or incorrect take-off or landing,-2,-3,yes
+spin,Missing 1 or 2 revs,-1,-2,yes
+spin,Touch down with free foot or hand(s),-1,-2,
+spin,Stop or lack of continuous movement during pair spin (except when changing direction),-1,-2,
+spin,Traveling,-1,-3,
+spin,Slow or reduction of speed,-1,-3,
+spin,Does not correspond to the music,-1,-3,
+spin,"Poor, weak, awkward position(s)",-1,-3,
+spin,Loss of balance,-1,-3,
+spin,Poor exit,-1,-3,
+spin,Big distance between partners (solo spin),-1,-3,
+spin,Lack of unison,-1,-3,
+death_spiral,Poor pivot position (losing toe pick etc),-2,-4,
+death_spiral,Any part of the woman's body (not hair) touching the ice,-1,-2,
+death_spiral,"Poor, weak, awkward position(s)",-1,-3,
+death_spiral,"Man/woman's position too high, less than 1 rev",-1,-3,
+death_spiral,Weak edge quality,-1,-3,
+death_spiral,Slow or reduction of speed,-1,-3,
+death_spiral,Poor entry or exit,-1,-3,
+step,Partly or fully not correspond to the music,-1,-4,
+step,Poor quality of steps and turns,-1,-3,
+step,Poor quality of body positions,-1,-3,
+step,Lack of flow and energy,-1,-3,
+step,Stumble,-1,-3,
+step,Lack of unison and spatial awareness,-1,-3,
+choreo,Partly or fully not correspond to the music,-1,-4,
+choreo,Lack of connection between movements,-2,-3,
+choreo,Does not highlight choreography,-1,-3,
+choreo,Poor quality of movements/positions,-1,-3,
+choreo,"Loss of control, stumble",-1,-3,
+choreo,Lack of energy,-1,-3,
+choreo,Weak execution,-1,-3,
+choreo,Small pattern,-1,-3,
