@@ -8,11 +8,8 @@ research/videos.md
 # 主催者の配布資料
 *.pptx
 *.pdf
-# 採用しなかった案・旧版
+# 採用しなかった案のゲーム本体（学習データ dataset_maze/ は残す）
 maze/
-dataset_maze/
-dataset/
-学習データ見本.csv
 .gitignore.protocols_note
 # その他
 .env
