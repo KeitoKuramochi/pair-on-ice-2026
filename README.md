@@ -12,7 +12,8 @@
 |---|---|
 | 発表用のまとめ（何を・なぜ・効果） | [docs/発表.md](docs/発表.md) |
 | ゲーム本体 | [demo/](demo/)（`index.html` から） |
-| 学習データ 決定版と理由 | [dataset_v2/決定版.md](dataset_v2/決定版.md)、学習用 [train.csv](dataset_v2/train.csv)（6,412 行）、評価用 [eval.csv](dataset_v2/eval.csv)（160 行） |
+| 学習データ 決定版（12/18 会議：構成採点・実況・コーチ） | [dataset_v3/決定版.md](dataset_v3/決定版.md)、学習用 [train.csv](dataset_v3/train.csv)（4,675 行）、評価用 [eval.csv](dataset_v3/eval.csv)（141 問） |
+| 旧版（v2） | [dataset_v2/決定版.md](dataset_v2/決定版.md) |
 | 学習の見せ場の作り（学習ラボ・評価スクリプト） | [demo/lab/](demo/lab/) |
 | スケートの知識 260 件（出典つき） | [research/knowledge.md](research/knowledge.md)、[research/sources.md](research/sources.md) |
 | 本物の採点データの集計（30 大会） | [research/protocols/README.md](research/protocols/README.md) |
