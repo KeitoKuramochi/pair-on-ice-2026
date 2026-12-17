@@ -12,7 +12,9 @@
 |---|---|
 | 発表用のまとめ（何を・なぜ・効果） | [docs/発表.md](docs/発表.md) |
 | ゲーム本体 | [demo/](demo/)（`index.html` から） |
-| 学習データ 決定版と理由 | [dataset_v2/決定版.md](dataset_v2/決定版.md)、学習用 [train.csv](dataset_v2/train.csv)（6,412 行）、評価用 [eval.csv](dataset_v2/eval.csv)（160 行） |
+| 学習データ 決定版（12/18 会議：構成採点・実況・コーチ） | [dataset_v3/決定版.md](dataset_v3/決定版.md)、学習用 [train.csv](dataset_v3/train.csv)（4,675 行）、評価用 [eval.csv](dataset_v3/eval.csv)（141 問） |
+| 経緯と設計（何をしたくて、どうやったか。AI もまずここ） | [docs/経緯と設計.md](docs/経緯と設計.md)、[AGENTS.md](AGENTS.md) |
+| 旧版の学習データ（記録として残す。今は使わない） | v2 [dataset_v2/](dataset_v2/決定版.md)（6,412 行）／v1 [dataset/](dataset/README.md)（5,100 行）／最初の見本 [学習データ見本.csv](学習データ見本.csv)／やめた迷路案 [dataset_maze/](dataset_maze/README.md) |
 | 学習の見せ場の作り（学習ラボ・評価スクリプト） | [demo/lab/](demo/lab/) |
 | スケートの知識 260 件（出典つき） | [research/knowledge.md](research/knowledge.md)、[research/sources.md](research/sources.md) |
 | 本物の採点データの集計（30 大会） | [research/protocols/README.md](research/protocols/README.md) |
@@ -40,13 +42,15 @@ node demo/lab/eval_models.mjs            # 学習前後の実測（demo/lab/resu
 
 - テスト: `node demo/test_game.mjs`、`node demo/lab/test_lab.mjs`、`node dataset_v2/check_v2.mjs`
 
-## いまの状態（2026-12-16）
+## いまの状態（2026-12-18）
 
 - 遊べる: 見る → 遊ぶ → 見直す → わかる の通し、学習の見せ場 S1〜S6
 - 実データ: 審判の点のばらつき・根拠の学習データ・知識 260 件
-- **見本のまま**: 学習前後の数字（勝率 72% など）と AI の答え。12/17 ごろ AutoScientist に投入し、実測に差し替える
+- 学習データ v3 ができた（構成採点・実況・コーチ）。AutoScientist への投入はこれから
+- **見本のまま**: 学習前後の数字（勝率 72% など）と AI の答え。学習後に実測へ差し替える
+- ゲームが AI に聞く形はまだ v2 のまま。v3 の形に合わせるのはこれから
 - 未確認: 本物の Adaption / YouCam API、スマホ、実機の fps
 
 ## 入れていないもの（.gitignore）
 
-選手の実名を含むもの（採点表の PDF と対応表、動画の題名入り一覧、字幕）、主催者の配布資料、採用しなかった迷路案。実在の選手の名前・顔は画面にも学習データにも出さない。
+選手の実名を含むもの（採点表の PDF と対応表、動画の題名入り一覧、中継の字幕）、主催者の配布資料、やめた迷路案のゲーム本体。実在の選手の名前・顔は画面にも学習データにも出さない。

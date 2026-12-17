@@ -1,0 +1,42 @@
+{
+ "version": "v3",
+ "seed": 2026,
+ "decided": "2026-12-18 チーム会議（構成採点・実況・コーチの 3 つを学習）",
+ "files": {
+  "comp_score.csv": 1176,
+  "live_game.csv": 600,
+  "live_real.csv": 300,
+  "coach_comp.csv": 600,
+  "coach_replay.csv": 600,
+  "coach_real.csv": 195,
+  "coach_qa.csv": 763,
+  "coach_trivia.csv": 141,
+  "coach_meta.csv": 300
+ },
+ "train": 4675,
+ "byTag": {
+  "コーチ": 2599,
+  "構成採点": 1176,
+  "実況": 900
+ },
+ "eval": 141,
+ "evalByTask": {
+  "comp": 72,
+  "live": 20,
+  "coach_qa": 29,
+  "coach_replay": 20
+ },
+ "holdout": {
+  "events": 4,
+  "groups": [
+   "H1",
+   "H2",
+   "H3",
+   "H4"
+  ]
+ },
+ "baseline": {
+  "comp_total_mae_similarMedian": 7.06,
+  "evalPerfs": 79
+ }
+}
