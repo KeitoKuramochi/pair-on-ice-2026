@@ -1,0 +1,61 @@
+element_type,no,bullet,required_for_plus4_plus5
+lift,1,very good take-off and landing,yes
+lift,2,"good speed, flow and ice coverage",yes
+lift,3,effortless throughout (including rotation and change of position),
+lift,4,very good air positions,
+lift,5,smooth footwork of man,
+lift,6,element matches the music,
+twist,1,good height of woman in air position,yes
+twist,2,clean catch,yes
+twist,3,effortless throughout,
+twist,4,good take-off and exit,
+twist,5,very good speed and flow,
+twist,6,element matches the music,
+jump,1,very good unison,yes
+jump,2,good take off and landing,yes
+jump,3,effortless throughout (including rhythm in jump combo or sequence),
+jump,4,"steps before the jump, unexpected or creative entry/exit",
+jump,5,very good height and very good length (of all jumps in a combo or sequence),
+jump,6,element matches the music,
+throw,1,very good height and very good distance,yes
+throw,2,"good speed, flow and control on release and landing",yes
+throw,3,effortless throughout,
+throw,4,"difficult, unexpected or creative entry/exit by woman or man",
+throw,5,very good air position,
+throw,6,element matches the music,
+solo_spin,1,very good unison,yes
+solo_spin,2,"good controlled, clear position(s) (inc. height and air/landing position in flying spin)",yes
+solo_spin,3,effortless throughout,
+solo_spin,4,good speed and/or acceleration during spin,
+solo_spin,5,creativity,
+solo_spin,6,element matches the music,
+pair_spin,1,good control throughout by both partners,yes
+pair_spin,2,good speed and/or acceleration during spin,yes
+pair_spin,3,effortless throughout,
+pair_spin,4,good control and balance on entry and exit,
+pair_spin,5,creativity,
+pair_spin,6,element matches the music,
+death_spiral,1,very good positions of both partners,yes
+death_spiral,2,good flow and speed throughout (including entry and exit),yes
+death_spiral,3,effortless throughout,
+death_spiral,4,good controlled transition into required positions and on exit,
+death_spiral,5,good/continuous edges demonstrated by man and woman,
+death_spiral,6,element matches the music,
+step,1,"deep edges, clean steps and turns, control of the whole body",yes
+step,2,element matches the music,yes
+step,3,"effortless throughout with good energy, flow and execution",
+step,4,good unison and distance between partners,
+step,5,creativity of body movements including variations of free foot,
+step,6,good ice coverage or interesting pattern,
+choreo_sequence,1,element matches the music and reflects the concept/character of the program,yes
+choreo_sequence,2,creativity,yes
+choreo_sequence,3,"effortless throughout with good energy, flow and execution",
+choreo_sequence,4,varied directions and pattern,
+choreo_sequence,5,oneness,
+choreo_sequence,6,excellent commitment and control of the whole body,
+choreo_pair_lift_spin,1,element matches the music and reflects the concept/character of the program,yes
+choreo_pair_lift_spin,2,creativity,yes
+choreo_pair_lift_spin,3,effortless throughout,
+choreo_pair_lift_spin,4,a highlight of the program,
+choreo_pair_lift_spin,5,good controlled position(s) matching the music,
+choreo_pair_lift_spin,6,intentional use of speed matching the music,

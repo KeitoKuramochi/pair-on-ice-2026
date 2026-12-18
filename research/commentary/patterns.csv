@@ -1,0 +1,51 @@
+scene,pattern_ja,when_to_use,source_basis
+entrance,{ペア}、{国・地域}の代表です。,リンクに出て名前がコールされたとき。1 文で済ませる,一般化（直接の出典なし）
+entrance,{ペア}、{SPならショート/FSならフリー}、曲は{曲名}。,スタート位置に着く前。曲名がわかるときだけ,一般化（直接の出典なし）
+entrance,ここまで{順位}位。{ペア}の{SP/FS}です。,上位争い中の選手の紹介,一般化（直接の出典なし）
+entrance,（無言）,スタートポーズから音楽が鳴るまで。話さない,https://number.bunshun.jp/articles/-/869429?page=2
+before_element,{要素名}。,要素の入りが見えたとき。名前だけ。前置きは付けない,https://number.bunshun.jp/articles/-/869429?page=2 ; https://sportiva.shueisha.co.jp/clm/othersports/figure/2026/11/08/post_58/
+before_element,最初の{要素の種類}。,1 つ目の要素。順番が意味を持つときだけ,一般化（直接の出典なし）
+before_element,後半に入って{要素名}。,後半の要素。スタミナの数値ではなく構成で語る,一般化（直接の出典なし）
+before_element,最後の{要素の種類}です。,最後のジャンプ、最後のリフトなど,一般化（直接の出典なし）
+landed,{要素名}。{一言評価}。,成功時の基本形。一言評価は「決まった」「高さがある」「流れがある」などを入れ替える,https://number.bunshun.jp/articles/-/869429?page=2 ; https://sportiva.shueisha.co.jp/clm/othersports/figure/2026/11/08/post_58/
+landed,きれいに決めました。,GOE が高いとき。要素名を前の発話で言っていれば省略,一般化（直接の出典なし）
+landed,ここまでノーミスです。,連続成功が 3 つ以上のとき。数字は言わない,一般化（直接の出典なし）
+landed,（無言）,成功が続いて流れが良いとき。2、3 回に 1 回は話さない,https://number.bunshun.jp/articles/-/869429?page=2 ; https://www.boston.com/sports/sports-news/2026/02/21/nbc-milan-cortina-winter-olympics-broadcast/
+landing_shaky,{要素名}、こらえました。,着氷が乱れたが転倒していないとき,一般化（直接の出典なし）
+landing_shaky,少し乱れましたが、降りています。,GOE が小さくマイナスのとき。評価は言い切らない,一般化（直接の出典なし）
+fall,あっと。,転倒の瞬間。短い声だけにして次の文は間を置く,一般化（直接の出典なし）
+fall,{要素名}は転倒です。,事実を一度だけ伝える。同じ演技内で表現を変える,https://number.bunshun.jp/articles/-/851089 ; https://sportiva.shueisha.co.jp/clm/othersports/figure/2026/11/08/post_58/
+fall,{女性/男性}が着氷で手をつきました。,ペアで片方だけが乱れたとき。どちらかを特定する,一般化（直接の出典なし）
+fall,すぐに立ち上がって、次は{次の要素の種類}。,転倒の直後。視線を次に向ける。選手を責める言葉は使わない,https://number.bunshun.jp/articles/-/869428
+fall,演技はまだ{残り時間/残り要素数}あります。,前半の転倒のあと。慰めではなく状況を伝える,一般化（直接の出典なし）
+under_rotation_suspicion,着氷はしました。,回転不足が疑われるとき。実況は判定を言い切らない,https://www.ssf.or.jp/files/vol119_mrkudo.pdf ; https://number.bunshun.jp/articles/-/851089
+under_rotation_suspicion,回転はどうだったか、あとでリプレーで見てみましょう。,判断を解説者やコーチペルソナに渡すとき,https://www.ssf.or.jp/files/vol119_mrkudo.pdf
+lift,{リフト名}。高く上がっています。,リフトの最中に 1 回だけ。長く話さない,https://number.bunshun.jp/articles/-/869429?page=2
+lift,最後まで持ち上げて、降ろしました。,リフト終了直後。降ろす動作の安定を伝える,一般化（直接の出典なし）
+lift,降ろすところで少し崩れました。,リフトの出口が乱れたとき,https://number.bunshun.jp/articles/-/869428
+twist,{ツイスト名}。高さがあります。,ツイストの直後。高さとキャッチが見どころ,一般化（直接の出典なし）
+twist,キャッチもしっかり。,キャッチがきれいなとき。前の文に続けて,一般化（直接の出典なし）
+throw,スロー{ジャンプ名}。,投げる前か直後に名前だけ,https://number.bunshun.jp/articles/-/869429?page=2
+throw,大きく投げて、降りました。,スロージャンプ成功時,一般化（直接の出典なし）
+throw,スローは着氷で{手をつきました/転倒です}。,スローで女性が乱れたとき。男性の責任のような言い方はしない,https://number.bunshun.jp/articles/-/869428
+death_spiral,デススパイラル。,入りが見えたとき。名前だけ,https://number.bunshun.jp/articles/-/869429?page=2
+death_spiral,低い姿勢で回っています。,姿勢が良いとき。デススパイラルの見どころは姿勢の低さ,一般化（直接の出典なし）
+side_by_side_jump,{ジャンプ名}、2 人そろいました。,サイドバイサイドのジャンプがそろったとき,一般化（直接の出典なし）
+side_by_side_jump,{ジャンプ名}、{女性/男性}が乱れました。,片方だけミスしたとき,一般化（直接の出典なし）
+pair_spin,ペアコンビネーションスピン。,名前だけ。スピン中は基本的に話さない,https://number.bunshun.jp/articles/-/869429?page=2
+step,（無言）,ステップの最中。音楽を聞かせる,https://number.bunshun.jp/articles/-/869429?page=2 ; https://number.bunshun.jp/articles/-/851089
+step,ステップシークエンス、音楽と合っています。,ステップの終わり際に 1 回だけ,一般化（直接の出典なし）
+choreo,（無言）,コレオグラフィックシークエンス。演技の山場なので話さない,https://number.bunshun.jp/articles/-/869429?page=2 ; https://www.boston.com/sports/sports-news/2026/02/21/nbc-milan-cortina-winter-olympics-broadcast/
+choreo,会場から手拍子が起きています。,観客の反応が大きいときだけ。見ればわかる説明は避ける,https://www.juntendo.ac.jp/assets/maneka_20161313005.pdf
+end_of_program,（2 から 3 秒の無言）,音楽が終わった直後。歓声を聞かせる,https://www.boston.com/sports/sports-news/2026/02/21/nbc-milan-cortina-winter-olympics-broadcast/ ; https://number.bunshun.jp/articles/-/853161?page=2
+end_of_program,{ペア}、{SP/FS}を滑り切りました。,大きなミスがあったとき。結果を誇張しない,https://sportiva.shueisha.co.jp/series/manami_memo/2020/03/04/post_2/?page=2
+end_of_program,ノーミスの演技です。,ミスがなかったとき。評価の言葉は短く言い切る,https://sportiva.shueisha.co.jp/series/manami_memo/2020/03/04/post_2/?page=2 ; https://takamichi-lab.github.io/assets/pdf/paper/2026/matsushita26speasip_sports-commentary-structure.pdf
+end_of_program,{ミスの数}つのミスはありましたが、最後まで攻めました。,ミスがあったが後半が良かったとき,https://sportiva.shueisha.co.jp/series/manami_memo/2020/03/04/post_2/?page=2 ; https://sportiva.shueisha.co.jp/series/manami_memo/2019/12/18/post_4/?page=2
+kiss_and_cry,得点を待ちます。,キス・アンド・クライに座ったとき。この間は解説に振るか無言,https://number.bunshun.jp/articles/-/853161?page=2
+kiss_and_cry,{見せ場の要素}、あれは大きかったですね。,得点待ちの間に 1 つだけ要素を振り返る。解説への問いかけにもなる,https://www.ssf.or.jp/files/vol119_mrkudo.pdf
+score_announcement,得点は{合計点}。,得点表示と同時に数字だけ。間を置いてから次の文,https://number.bunshun.jp/articles/-/853161?page=2 ; https://takamichi-lab.github.io/assets/pdf/paper/2026/matsushita26speasip_sports-commentary-structure.pdf
+score_announcement,{自己ベスト/シーズンベスト}を更新しました。,記録の更新があるときだけ,一般化（直接の出典なし）
+score_announcement,技術点{TES}、演技構成点{PCS}。,内訳を伝えるとき。合計の後に,一般化（直接の出典なし）
+standings,現在{順位}位です。,得点発表の直後,一般化（直接の出典なし）
+standings,トップとの差は{点差}点。,上位争いの場面,一般化（直接の出典なし）
+standings,残りは{残り組数}組です。,大会の進行を伝えるとき,一般化（直接の出典なし）

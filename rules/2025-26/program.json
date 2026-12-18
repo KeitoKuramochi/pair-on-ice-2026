@@ -1,0 +1,93 @@
+{
+  "season": "2025-26",
+  "sources": {
+    "SOV": "ISU Communication 2707",
+    "K": "research/knowledge.md（S006, S008: 米国・カナダ連盟の資料。ISU の規則本文は未読）"
+  },
+  "pcs_factors": {
+    "pairs": {
+      "sp": 1.33,
+      "fs": 2.67
+    },
+    "source": "2025-26 の大会の採点表（research/protocols_extra）に印字された係数で確認。2707 に係数の頁は無い"
+  },
+  "repetition_factor": 0.7,
+  "repetition_factor_source": "SOV Remarks 5（+Rep は基礎点の 70%）",
+  "pairs_senior_sp": {
+    "elements": 7,
+    "required": [
+      {
+        "slot": "lift",
+        "rule": "グループ5のリフト",
+        "codes": "5*Li*"
+      },
+      {
+        "slot": "twist",
+        "codes": "2Tw*, 3Tw*"
+      },
+      {
+        "slot": "throw",
+        "codes": "2*Th, 3*Th"
+      },
+      {
+        "slot": "solo_jump",
+        "codes": "2*, 3*"
+      },
+      {
+        "slot": "spin",
+        "rule": "ソロスピンコンビネーション（足替え1回）",
+        "codes": "CCoSp*"
+      },
+      {
+        "slot": "death_spiral",
+        "rule": "後ろ向き内側のデススパイラル",
+        "codes": "BiDs*"
+      },
+      {
+        "slot": "step",
+        "codes": "StSq*"
+      }
+    ],
+    "source": "K（knowledge.md 10 番、K187）"
+  },
+  "pairs_senior_fs": {
+    "max_elements": 11,
+    "max": [
+      {
+        "slot": "lift",
+        "max": 3
+      },
+      {
+        "slot": "twist",
+        "max": 1
+      },
+      {
+        "slot": "throw",
+        "max": 2
+      },
+      {
+        "slot": "jump",
+        "max": 2,
+        "rule": "ソロジャンプとコンビ・シークエンス"
+      },
+      {
+        "slot": "pair_spin_combo",
+        "max": 1
+      },
+      {
+        "slot": "death_spiral",
+        "max": 1
+      },
+      {
+        "slot": "choreo_sequence",
+        "max": 1,
+        "codes": "ChSq1"
+      }
+    ],
+    "source": "K（K187）。ISU 規則本文で要確認"
+  },
+  "goe_plus": {
+    "plus4_plus5": "太字の3項目が必要",
+    "source": "research/knowledge.md, ISU Communication 2701"
+  }
+}
