@@ -15,37 +15,67 @@ _ev = basemesh.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); p
 # ---- 衣装の塗り分け（部位ごとにマテリアルを分ける）----
 reg = cfg.get("regions")
 if reg:
+    import bmesh
+    from mathutils import Vector
     body = basemesh
+    bpy.context.view_layer.objects.active = body
+    for o in bpy.context.selected_objects: o.select_set(False)
+    body.select_set(True)
+    if body.data.shape_keys: bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+    for md in list(body.modifiers):
+        if md.type == 'MASK': bpy.ops.object.modifier_apply(modifier=md.name)
+    W = rig0.matrix_world
+    bpos = lambda n, tail=False: W @ (rig0.data.bones[n].tail_local if tail else rig0.data.bones[n].head_local)
+    # 切る平面（ワールド座標）: (点, 法線)
+    planes = {}
+    neck_z = bpos("neck_01").z; pelv_z = bpos("pelvis").z
+    planes["neck"] = (Vector((0, 0, neck_z + cfg.get("neck_offset", 0.0))), Vector((0, 0, 1)))
+    if "waist_offset" in cfg: planes["waist"] = (Vector((0, 0, pelv_z + cfg["waist_offset"])), Vector((0, 0, 1)))
+    for s_ in ("l", "r"):
+        if "arm_offset" in cfg:
+            h, t = bpos("upperarm_" + s_), bpos("upperarm_" + s_, True); d = (t - h).normalized()
+            planes["arm_" + s_] = (h + d * cfg["arm_offset"], d)
+        if "leg_offset" in cfg:
+            h, t = bpos("thigh_" + s_), bpos("thigh_" + s_, True); d = (t - h).normalized()
+            tilt = Vector(cfg.get("leg_tilt", [0, 0, 0]))
+            n = (d + Vector((tilt.x * (1 if s_ == "l" else -1), tilt.y, tilt.z))).normalized()
+            planes["leg_" + s_] = (h + d * cfg["leg_offset"], n)
+    inv = body.matrix_world.inverted()
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    for name, (co, no) in planes.items():
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv @ co, plane_no=(inv.to_3x3() @ no).normalized(), dist=0.0005)
+    bm.to_mesh(body.data); bm.free()
     names = {g.index: g.name for g in body.vertex_groups}
-    bone_of = {}
-    for v in body.data.vertices:
-        best, bw = None, 0
-        for g in v.groups:
-            n = names[g.group]
-            if g.weight > bw and n in rig0.data.bones: best, bw = n, g.weight
-        bone_of[v.index] = best
+    def dom(poly):
+        acc = {}
+        for i in poly.vertices:
+            for g in body.data.vertices[i].groups:
+                n = names[g.group]
+                if n in rig0.data.bones: acc[n] = acc.get(n, 0) + g.weight
+        return max(acc, key=acc.get) if acc else ""
+    side = lambda pl, c: (c - planes[pl][0]).dot(planes[pl][1])
     mats = {}
     for rname in reg:
         m = bpy.data.materials.new(rname); m.use_nodes = True
         bsdf = m.node_tree.nodes.get("Principled BSDF"); bsdf.inputs["Base Color"].default_value = (*cfg["colors"][rname], 1); bsdf.inputs["Roughness"].default_value = 0.45
         body.data.materials.append(m); mats[rname] = len(body.data.materials) - 1
-    neck_z = (rig0.matrix_world @ rig0.data.bones["neck_01"].head_local).z
-    pelv_z = (rig0.matrix_world @ rig0.data.bones["pelvis"].head_local).z
-    neck_line = neck_z + cfg.get("neck_offset", 0.0)
-    waist_line = pelv_z + cfg["waist_offset"] if "waist_offset" in cfg else None
     from collections import Counter
     cnt = Counter()
     for poly in body.data.polygons:
-        c = Counter(bone_of[i] for i in poly.vertices); b = c.most_common(1)[0][0] or ""
-        z = (body.matrix_world @ poly.center).z
-        if b.startswith(("spine_03", "clavicle", "neck_01")):
-            b = "spine_03" if z < neck_line else "neck_01"
-        if waist_line is not None and b.startswith(("pelvis", "spine_01", "thigh")) and abs((body.matrix_world @ poly.center).x) < 0.25:
-            b = cfg["waist_above"] if z > waist_line else cfg["waist_below"]
+        b = dom(poly); c = body.matrix_world @ poly.center
+        if b.startswith(("spine_03", "clavicle", "neck_01")) and "neck" in planes:
+            b = "neck_01" if side("neck", c) > 0 else "spine_03"
+        if "waist" in planes and b.startswith(("pelvis", "spine_01", "thigh")) and abs(c.x) < 0.25:
+            b = cfg["waist_above"] if side("waist", c) > 0 else cfg["waist_below"]
+        for s_ in ("l", "r"):
+            if "arm_" + s_ in planes and b.startswith(("clavicle_" + s_, "upperarm_" + s_)) and (c.x > 0) == (s_ == "l"):
+                if b != "neck_01": b = ("upperarm_" + s_) if side("arm_" + s_, c) > 0 else "spine_03"
+            if "leg_" + s_ in planes and b.startswith(("pelvis", "thigh_" + s_)) and (c.x > 0) == (s_ == "l"):
+                b = ("thigh_" + s_) if side("leg_" + s_, c) > 0 else "pelvis"
         for rname, prefixes in reg.items():
             if any(b.startswith(pf) for pf in prefixes):
                 poly.material_index = mats[rname]; cnt[rname] += 1; break
-        else: cnt["_skin:" + b] += 1
     print("REGIONS", dict(cnt))
 # ---- テクスチャを小さくする ----
 mx = cfg.get("tex_max", 1024)

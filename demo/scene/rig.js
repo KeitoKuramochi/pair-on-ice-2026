@@ -42,6 +42,7 @@ const D = {
   upper: 0.30, fore: 0.26, hand: 0.085,
 };
 export const ARM_REACH = D.upper + D.fore + 0.05;
+export const DIMS = D;
 
 // ---------- 質感・テクスチャ ----------
 function glitterTexture(seed, base = '#000', density = 900, hue = null) {
@@ -264,6 +265,8 @@ export function createSkater(cfg) {
     if (isMan) { const back = ball(0.07, hairM, 1.25, 0.9, 1.0); back.position.set(0, 0.07, -0.045); head.add(back); }
   }
   sk.head = head; sk.neck = neck;
+  sk.joints = { pelvis, spine1, spine2, chest, neck, head };
+  sk.cfg = cfg; sk.W = W;
 
   // 脚
   const legs = {};
@@ -593,6 +596,7 @@ export function createSkater(cfg) {
       legs[s].foot.localToWorld(sk.bladePoints[s].set(0, -0.172, 0.02));
       legs[s].foot.localToWorld(sk.tipPoints[s].set(0, -0.15, 0.19));
     }
+    if (sk.syncBody) sk.syncBody();
   };
   // 刃のきらり: 速く動くほど光る
   sk.updateGlint = function (dt, time) {

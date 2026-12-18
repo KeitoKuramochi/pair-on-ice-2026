@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { D2R, clamp, lerp, smooth, wrap180, wrapPi, mulberry32 } from './scene/util.js';
 import { NK, mixPose, createSkater } from './scene/rig.js';
 import { createWorld } from './scene/world.js';
+import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
 import { St, strokePose, makeElement, readyPose, sitPose, bumpWin, hold } from './scene/choreo.js';
 
@@ -61,6 +62,12 @@ export function createScene(canvas) {
     return { man: m, woman: w };
   }
   const pairs = { player: makePair('player'), cpu: makePair('cpu') };
+  // 人体モデル（?body=prim で今までの体）
+  const useBody = !(typeof location !== 'undefined' && /[?&]body=prim/.test(location.search));
+  const bodiesReady = useBody ? loadBodies().then((t) => {
+    for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
+    return t;
+  }).catch((e) => { console.warn('bodies', e); return null; }) : Promise.resolve(null);
   let which = 'player';
   let man = pairs.player.man, woman = pairs.player.woman;
   pairs.cpu.man.root.visible = pairs.cpu.woman.root.visible = pairs.cpu.woman.tail.group.visible = false;
@@ -489,6 +496,7 @@ export function createScene(canvas) {
 
   // ---- 公開 API ----
   const api = {
+    bodiesReady,
     setFace(img) { pairs.player[playerKey()].setFace(img); api._faceImg = img; },
     setRole(r) {
       role = r === 'flyer' ? 'flyer' : 'lifter';
