@@ -1,0 +1,67 @@
+{
+ "info": {
+  "phenotype": {
+   "gender": 0.0,
+   "age": 0.45,
+   "muscle": 0.62,
+   "weight": 0.38,
+   "proportions": 1.0,
+   "height": 0.58,
+   "cupsize": 0.35,
+   "firmness": 0.6,
+   "race": {
+    "asian": 0.6,
+    "caucasian": 0.35,
+    "african": 0.05
+   }
+  },
+  "rig": "game_engine",
+  "eyes": "low-poly/low-poly.mhclo",
+  "eyebrows": "eyebrow001/eyebrow001.mhclo",
+  "eyelashes": "eyelashes01/eyelashes01.mhclo",
+  "hair": "ponytail01/ponytail01.mhclo",
+  "skin_mhmat": "young_asian_female/young_asian_female.mhmat",
+  "skin_material_type": "GAMEENGINE",
+  "eyes_material_type": "MAKESKIN",
+  "clothes_material_type": "MAKESKIN",
+  "clothes": []
+ },
+ "settings": {
+  "subdiv_levels": 0
+ },
+ "regions": {
+  "suit": [
+   "pelvis",
+   "spine",
+   "clavicle"
+  ],
+  "sleeve": [
+   "upperarm",
+   "lowerarm"
+  ],
+  "tights": [
+   "thigh",
+   "calf",
+   "foot",
+   "ball"
+  ]
+ },
+ "colors": {
+  "suit": [
+   0.9,
+   0.9,
+   0.9
+  ],
+  "sleeve": [
+   0.95,
+   0.85,
+   0.88
+  ],
+  "tights": [
+   0.85,
+   0.65,
+   0.55
+  ]
+ },
+ "neck_offset": -0.035
+}

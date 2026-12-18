@@ -1,0 +1,35 @@
+{
+ "info": {
+  "phenotype": {
+   "gender": 1.0,
+   "age": 0.72,
+   "muscle": 0.5,
+   "weight": 0.62,
+   "proportions": 0.8,
+   "height": 0.53,
+   "cupsize": 0.5,
+   "firmness": 0.4,
+   "race": {
+    "asian": 0.7,
+    "caucasian": 0.25,
+    "african": 0.05
+   }
+  },
+  "rig": "game_engine",
+  "eyes": "low-poly/low-poly.mhclo",
+  "eyebrows": "eyebrow003/eyebrow003.mhclo",
+  "eyelashes": "eyelashes02/eyelashes02.mhclo",
+  "hair": "short04/short04.mhclo",
+  "skin_mhmat": "middleage_asian_male/middleage_asian_male.mhmat",
+  "skin_material_type": "GAMEENGINE",
+  "eyes_material_type": "MAKESKIN",
+  "clothes_material_type": "MAKESKIN",
+  "clothes": [
+   "male_casualsuit05/male_casualsuit05.mhclo",
+   "shoes02/shoes02.mhclo"
+  ]
+ },
+ "settings": {
+  "subdiv_levels": 0
+ }
+}
