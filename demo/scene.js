@@ -9,7 +9,7 @@ import { NK, mixPose, createSkater } from './scene/rig.js';
 import { createWorld } from './scene/world.js';
 import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
-import { St, strokePose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose } from './scene/choreo.js';
+import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose } from './scene/choreo.js';
 
 // ---- ループ状の滑走路 ----
 function makeLoop(L0 = 11, r0 = 6.5) {
@@ -29,6 +29,7 @@ function makeLoop(L0 = 11, r0 = 6.5) {
   return { len, at, nearest };
 }
 const leftOf = (psiDeg) => [Math.cos(psiDeg * D2R), -Math.sin(psiDeg * D2R)];
+const LEAN_SIGN = -1; // 左回りのカーブ（psi が増える）で左（ローカル +X）へ傾ける
 const fwdOf = (psiDeg) => [Math.sin(psiDeg * D2R), Math.cos(psiDeg * D2R)];
 
 export function createScene(canvas) {
@@ -115,7 +116,8 @@ export function createScene(canvas) {
   // ---- 滑走 ----
   function glideState(dt, M, W) {
     pair.v += (pair.tgtV - pair.v) * Math.min(1, dt * 1.5);
-    pair.sP += pair.v * dt; pair.phase += dt * 0.52;
+    // 一歩ごとに押した直後だけ少し速くなる（左右の押しで 1 周期に 2 回）
+    pair.sP += pair.v * dt * (1 + 0.045 * Math.cos(Math.PI * 4 * (pair.phase - 0.72))); pair.phase += dt * 0.52;
     pair.lc *= Math.exp(-dt * 1.6); pair.dpsi *= Math.exp(-dt * 1.2);
     for (const k of ['man', 'woman']) {
       const tl = k === 'man' ? 0.6 : -0.6;
@@ -123,11 +125,19 @@ export function createScene(canvas) {
       pair.yawOff[k] *= Math.exp(-dt * 4);
     }
     const c = pairCenter(), f = fwdOf(c.psi), l = leftOf(c.psi);
+    // カーブでは遠心力に釣り合う角度だけ内側へ傾く（tanθ = v²κ/g）。直線との境目で急に変わらないよう遅らせる
+    const kap = wrap180(loop.at(pair.sP + 0.5).psi - loop.at(pair.sP - 0.5).psi) * D2R;
+    const leanT = Math.atan(pair.v * pair.v * kap / 9.8) / D2R;
+    pair.lean = (pair.lean || 0) + (leanT - (pair.lean || 0)) * Math.min(1, dt * 2.2);
     for (const [k, st] of [['man', M], ['woman', W]]) {
-      st.reset();
+      st.reset(); st.roll = LEAN_SIGN * pair.lean;
       const o = pair.off[k];
       st.x = c.x + f[0] * o.f + l[0] * o.l; st.z = c.z + f[1] * o.f + l[1] * o.l; st.wyaw = c.psi + pair.yawOff[k];
-      st.pose.set(strokePose(pair.phase + (k === 'woman' ? 0.04 : 0), { man: k === 'man', hold: k }));
+      const ph = pair.phase + (k === 'woman' ? 0.04 : 0);
+      st.pose.set(strokePose(ph, { man: k === 'man', hold: k }));
+      // カーブではクロスオーバーに切り替える（傾きが大きいほど強く）
+      const xw = smooth((Math.abs(pair.lean) - 4) / 8);
+      if (xw > 0.001) mixPose(st.pose, crossPose(ph, { man: k === 'man', hold: k, dir: pair.lean < 0 ? 'right' : 'left' }), xw, st.pose);
     }
     M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
   }
@@ -337,7 +347,7 @@ export function createScene(canvas) {
     if (dbg.cam) {
       const d = dbg.cam; center.set((man.root.position.x + woman.root.position.x) / 2, 0, (man.root.position.z + woman.root.position.z) / 2);
       look.set(center.x, d.ty ?? 1.0, center.z);
-      want.set(center.x + Math.sin(d.az) * d.dist, (d.ty ?? 1) + d.h, center.z + Math.cos(d.az) * d.dist);
+      const az = d.az + (d.rel ? man.root.rotation.y : 0); want.set(center.x + Math.sin(az) * d.dist, (d.ty ?? 1) + d.h, center.z + Math.cos(az) * d.dist);
       kPos = kLook = 60;
     } else if (mode === 'title') {
       const a = time * 0.14, r = 28 + 4 * Math.sin(time * 0.2);

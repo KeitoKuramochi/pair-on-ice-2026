@@ -59,9 +59,39 @@ export function strokePose(phase, o = {}) {
   return a;
 }
 
+// ---------------- クロスオーバー（左回りのカーブ） ----------------
+// 外側の右足で外へ押し、右足を左足の前へ交差させて内側に置く。左足は体の下をくぐるように外へ押す（クロスアンダー）
+const XC = {
+  r: { abd: [-12, -10, -8, -6, -4, 4, 14, 22, 10, -14], flex: [14, 14, 13, 12, 11, 8, -4, -10, 18, 26], knee: [34, 34, 33, 32, 30, 24, 14, 8, 30, 46], ankle: [0, 0, 0, 0, 2, 6, 18, 26, 14, 6], level: [1, 1, 1, 1, 1, 0.85, 0.5, 0.25, 0, 0.2] },
+  l: { abd: [-4, -12, -20, -24, -10, 6, 8, 8, 7, 4], flex: [10, 4, -4, -10, 8, 14, 14, 14, 13, 12], knee: [30, 22, 12, 6, 26, 34, 34, 33, 32, 31], ankle: [4, 12, 22, 28, 12, 2, 0, 0, 0, 0], level: [1, 0.75, 0.45, 0.2, 0, 0.8, 1, 1, 1, 1] },
+};
+const _cp = new Float32Array(NK);
+export function crossPose(phase, o = {}) {
+  const man = o.man ?? true, hold = o.hold ?? false, right = o.dir === 'right';
+  const a = _cp; a.set(P({}));
+  const set = (k, v) => { a[IDX[k]] = v; };
+  for (const s of ['l', 'r']) {
+    const T = XC[s];
+    set(s + 'HipAbd', loopSpline(T.abd, phase)); set(s + 'HipFlex', loopSpline(T.flex, phase));
+    set(s + 'Knee', loopSpline(T.knee, phase)); set(s + 'Ankle', Math.max(0, loopSpline(T.ankle, phase)));
+    set(s + 'Level', clamp(loopSpline(T.level, phase), 0, 1));
+  }
+  const c = Math.cos(Math.PI * 2 * phase);
+  // 体重は内側の足に乗り続け、骨盤は押す足と逆へ少し流れる。上体は円の内側へひねる
+  set('pelvisX', 0.02 * c); set('pelvisRoll', -2 * c); set('spineRoll', 2 * c);
+  set('spineYaw', 7); set('pelvisYaw', -2); set('headYaw', 10);
+  set('spinePitch', man ? 9 : 11); set('headPitch', -2);
+  set('lShFlex', 14); set('rShFlex', 22); set('lShAbd', 46); set('rShAbd', 40); set('lElbow', 18); set('rElbow', 26);
+  if (hold === 'man') { set('lShAbd', 58); set('lShFlex', 18); set('lElbow', 14); set('rShAbd', 28); set('rShFlex', 34); set('rElbow', 40); }
+  if (hold === 'woman') { set('rShAbd', 58); set('rShFlex', 18); set('rElbow', 14); set('lShAbd', 28); set('lShFlex', 34); set('lElbow', 40); }
+  if (!right) return a;
+  return mirrorPose(a);
+}
+
 // ---------------- 共通ポーズ ----------------
+// 空中: 腕を胸の前で交差させて締める（肩を内旋して前腕を胸に沿わせる）
 const FREE_BACK = (s, hf = -50, abd = 10) => leg(s, hf, abd, 8, 40, 0);
-const AIR = pose(leg('l', 4, -10, 10, 45, 0, 0), leg('r', 18, -14, 14, 45, 0, 0), arms(-18, 48, 118, -18, 48, 118), { spinePitch: 3, headPitch: 0 });
+const AIR = pose(leg('l', 4, -10, 10, 45, 0, 0), leg('r', 18, -14, 14, 45, 0, 0), arms(-6, 32, 98, -6, 28, 92, -40, -42), { spinePitch: 3, headPitch: 0 });
 const AIR_END = pose(leg('l', -22, 6, 18, 40, 0), leg('r', 8, -2, 10, 35, 0), arms(44, 22, 60, 38, 26, 66), { spinePitch: 5 });
 const LAND = pose(leg('r', 22, 2, 28), FREE_BACK('l', -52, 12), arms(88, 12, 6, 90, 8, 6), { spinePitch: 12, headPitch: 3 });
 const LAND_ABS = pose(leg('r', 42, 2, 52), FREE_BACK('l', -60, 14), arms(84, 14, 8, 86, 12, 8), { spinePitch: 16, headPitch: 4 });
@@ -256,8 +286,8 @@ function twist(o) {
     [0.55, pose(leg('l', 34, 0, 56), leg('r', 24, 6, 44), arms(30, 40, 40, 30, 40, 40), { spinePitch: 10 })],
     [0.95, pose(leg('l', 4, -3, 6, 40, 0), leg('r', 4, -3, 6, 40, 0), arms(22, 150, 10, 22, 150, 10), { spinePitch: 0, headPitch: -6 })],
     [1.25, pose(leg('l', 2, -4, 4, 45, 0), leg('r', 2, -4, 4, 45, 0), arms(14, 170, 6, 14, 170, 6), { spinePitch: 0 })],
-    [1.45, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-14, 52, 124, -14, 52, 124), { spinePitch: 2 })],
-    [1.9, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-14, 52, 124, -14, 52, 124), { spinePitch: 2 })],
+    [1.45, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-6, 32, 98, -6, 28, 92, -40, -42), { spinePitch: 2 })],
+    [1.9, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-6, 32, 98, -6, 28, 92, -40, -42), { spinePitch: 2 })],
     [2.08, pose(leg('l', 2, 0, 6, 40, 0), leg('r', 8, 2, 6, 40, 0), arms(60, 20, 14, 60, 20, 14), { spinePitch: 6, headPitch: 10 })],
     [2.4, pose(leg('l', 6, 3, 20, 30, 0.3), leg('r', 6, 3, 20, 30, 0.3), arms(70, 25, 18, 70, 25, 18), { spinePitch: 8, headPitch: 8 })],
     [2.78, LAND], [2.95, LAND_ABS], [3.15, EXIT], [dur, EXIT_END],
