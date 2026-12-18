@@ -352,15 +352,33 @@ const kq = {};
 for (const n of [1, 2, 3]) Object.assign(kq, JSON.parse(fs.readFileSync(path.join(ROOT, `dataset_v2/src/kq_part${n}.json`), 'utf8')));
 const stripEnd = (s) => String(s).trim().replace(/[。.]+$/, '');
 // 文末を関西弁に（見本：「出来栄えは〇〇で評価されるで」「〇〇の技やで」）。数字やかっこで終わる文はそのまま
-const END_RULES = [[/ではない$/, ['ちゃうで', 'ちゃうねん', 'ちゃうんや']], [/でない$/, ['ちゃうで', 'ちゃうねん']], [/なければならない$/, ['なあかん', 'なあかんねん']], [/なければいけない$/, ['なあかん', 'なあかんねん']],
+const END_RULES = [[/(ねん|んや|やで|やな|へん)$/, ['$1']], [/ではない$/, ['ちゃうで', 'ちゃうねん', 'ちゃうんや']], [/でない$/, ['ちゃうで', 'ちゃうねん']], [/なければならない$/, ['なあかん', 'なあかんねん']], [/なければいけない$/, ['なあかん', 'なあかんねん']],
   [/しない$/, ['せえへんで', 'せえへんねん', 'せえへんのや']], [/できない$/, ['できへんで', 'できへんねん', 'できへんのや']],
   [/([らかえけさわまがばた])ない$/, ['$1へんで', '$1へんねん', '$1へんのや']], [/ている$/, ['とるで', 'とんねん', 'とるんや']], [/ていた$/, ['とったんや', 'とったんやで']],
   [/である$/, ['やで', 'やねん', 'や']], [/です$/, ['やで', 'やねん']], [/ます$/, ['るで', 'るねん']], [/だった$/, ['やったんや', 'やってん', 'やったんやで']], [/だ$/, ['や', 'やで', 'やねん']],
   [/([うくすつぬむぶぐる])$/, ['$1で', '$1ねん', '$1んや', '$1んやで']], [/い$/, ['いで', 'いねん', 'いんや']], [/た$/, ['たんや', 'たんやで', 'てん']],
-  [/([一-龥ぁ-んァ-ヶー]|[a-zA-Z])$/, ['$1や', '$1やで', '$1やねん', '$1やな']]];
+  [/([一-龥ぁ-んァ-ヶー]|[a-zA-Z])$/, ['$1や', '$1やで', '$1やねん', '$1やな']], [/([\d）)])$/, ['$1や', '$1やで']]];
 const KR = mk(83);
 const endOf = (y) => (y.match(/(で|ねん|んや|んやで|や|やな|のや|てん)$/) || [''])[0];
-const kansai = (t) => { let prev = ''; return String(t).split('。').map((x) => { const y = x.trim(); if (!y) return x;
+// 一覧の形（「見出し：A −3、B −2」「①…②…」）を話し言葉に
+const CIRC = '①②③④⑤⑥⑦⑧⑨';
+const spoken = (t) => String(t).split('。').map((x) => {
+  let y = x.replace(/([はが]) (?=[^\d\s−+\-])/g, '$1');
+  const m = /^([^：]{1,40})：(.+)$/.exec(y);
+  if (!m) return y;
+  const head = m[1].trim(), rest = m[2].trim();
+  if (/①/.test(rest)) {
+    if (/は|る$/.test(head)) return `${head}。${rest}`;
+    const items = rest.split(/[①②③④⑤⑥⑦⑧⑨]/).map((z) => z.trim()).filter(Boolean);
+    return `${head}は、ぜんぶで ${items.length} つあるねん。${items.map((z, i) => `${CIRC[i]}${z}`).join('、')}`;
+  }
+  const r2 = rest.replace(/([^、\s]+?)(?: |(?<=）))((?:[−+\-]?\d[\d.]*)(?:〜[−+\-]?\d[\d.]*)?)(?=、|$)/g, '$1は $2');
+  return /は|る$/.test(head) ? `${head}。${r2}` : `${head}は、${r2}`;
+}).join('。');
+const LISTY = (t) => /：|①|\d[\d.]*、/.test(t);
+const Q_CLOSE_LIST = ['覚えといてな。', '中継で見るとき、ちょっと注目してみ。', 'いっぺんに覚えんでええで。', '', ''];
+const closeFor = (R, raw) => R.pick(LISTY(raw) ? Q_CLOSE_LIST : Q_CLOSE);
+const kansai = (t0) => { const t = spoken(t0); let prev = ''; return String(t).split('。').map((x) => { const y = x.trim(); if (!y) return x;
   for (const [re, tos] of END_RULES) if (re.test(y)) { const opts = tos.map((to) => y.replace(re, to)); const ok = opts.filter((o) => endOf(o) !== prev); const out = KR.pick(ok.length ? ok : opts); prev = endOf(out); return out; }
   prev = ''; return y; }).join('。'); };
 const Q_OPEN = ['ええとこ聞くなあ。', 'お、ええ質問やん！', 'あー、それな。', 'よっしゃ、教えたろ。', 'それ気になるやろ？', 'ほな説明するわ。', ''];
@@ -368,7 +386,7 @@ const Q_CLOSE = ['覚えといてな。', '中継で見るとき、ちょっと�
 function coachAnswer(R, k, long) {
   const body = kansai(long && stripEnd(k.detail_ja) ? `${stripEnd(k.fact_ja)}。${stripEnd(k.detail_ja)}` : stripEnd(k.fact_ja)), src = (k.source_id || '').split(/[;；]/).filter(Boolean).join('、');
   const tent = k.confidence === '要確認' ? 'ただ、ここは公式の文書で確かめきれてへんから、要確認やで。' : '';
-  return `${R.pick(Q_OPEN)}${body}。[${k.id}]（出典 ${src}）${tent}${tent ? '' : R.pick(Q_CLOSE)}`.trim();
+  return `${R.pick(Q_OPEN)}${body}。[${k.id}]（出典 ${src}）${tent}${tent ? '' : closeFor(R, k.fact_ja + k.detail_ja)}`.trim();
 }
 // v2 と同じ 30 件を評価用に取り置く（3 問目は学習に入れない）
 const evalKids = new Set(mk(21).shuffle(loadCsv(path.join(ROOT, 'research/knowledge.csv')).map((k) => k.id)).slice(0, 30));
@@ -398,8 +416,8 @@ const triviaUse = triviaAll.filter((t) => t.confidence === '確認済' && !t.dup
 const TR = mk(85), coachTriviaR = [];
 for (const t of triviaUse) {
   const fact0 = stripEnd(cleanTxt(t.trivia_ja)), det0 = stripEnd(cleanTxt(t.detail_ja)), fact = kansai(fact0), both = kansai(det0 ? `${fact0}。${det0}` : fact0);
-  coachTriviaR.push([`【コーチ】豆知識／テーマ: ${t.category}`, `${TR.pick(TRIVIA_OPEN)}${fact}。[${t.id}]${TR.pick(Q_CLOSE)}`]);
-  coachTriviaR.push([`【コーチ】質問／${t.category}の豆知識を教えて`, `${TR.pick(Q_OPEN)}${both}。[${t.id}]${TR.pick(Q_CLOSE)}`.trim()]);
+  coachTriviaR.push([`【コーチ】豆知識／テーマ: ${t.category}`, `${TR.pick(TRIVIA_OPEN)}${fact}。[${t.id}]${closeFor(TR, fact0)}`]);
+  coachTriviaR.push([`【コーチ】質問／${t.category}の豆知識を教えて`, `${TR.pick(Q_OPEN)}${both}。[${t.id}]${closeFor(TR, fact0 + det0)}`.trim()]);
 }
 
 // ---- 本物のペアの得意技（実名なし。学習用 26 大会の採点表から計算）----
