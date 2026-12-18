@@ -13,6 +13,7 @@ try {
 const api = createScene(document.getElementById('c'));
 window.api = api;
 await api.bodiesReady;
+if (q.get('photourl')) { const im = new Image(); im.src = q.get('photourl'); await im.decode(); api.setFace(im); }
 if (q.get('photo')) { const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0,0,0,400); gr.addColorStop(0,'#7fb6e8'); gr.addColorStop(1,'#d8ecff'); g.fillStyle = gr; g.fillRect(0,0,400,400);
   g.fillStyle='#e9b48f'; g.beginPath(); g.ellipse(200,215,115,145,0,0,7); g.fill(); g.fillStyle='#2b1a10'; g.beginPath(); g.ellipse(200,120,125,80,0,Math.PI,0); g.fill();
