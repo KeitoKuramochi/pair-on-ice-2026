@@ -163,7 +163,7 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
       // 親のワールド回転で割ってローカルに
       b.parent.getWorldQuaternion(_pq);
       b.quaternion.copy(_pq.invert().multiply(_q));
-      b.updateMatrixWorld(true);
+      // 子の骨は次の getWorldQuaternion が親をたどって更新するので、ここで部分木ごと更新しない
     }
     // 位置: 骨盤の位置を骨組みの骨盤に合わせる
     sk.joints.pelvis.getWorldPosition(_v);
