@@ -402,8 +402,8 @@ export function createWorld(scene, renderer) {
   const kc = new THREE.Group(); kc.position.set(0, 0, -8.2); W.group.add(kc);
   const kcRug = new THREE.Mesh(new THREE.CircleGeometry(3.2, 40), new THREE.MeshStandardMaterial({ color: 0x7a1b45, roughness: 0.8 })); kcRug.rotation.x = -Math.PI / 2; kcRug.position.set(0, 0.012, 1.2); kc.add(kcRug); own(kcRug.geometry); own(kcRug.material);
   const kcRug2 = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.0, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd166).multiplyScalar(1.4), toneMapped: false })); kcRug2.rotation.x = -Math.PI / 2; kcRug2.position.set(0, 0.016, 1.2); kc.add(kcRug2); own(kcRug2.geometry); own(kcRug2.material);
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 0.6), new THREE.MeshStandardMaterial({ color: 0xf6e3c8, roughness: 0.5 })); bench.position.set(0, 0.35, 0); kc.add(bench); own(bench.geometry); own(bench.material);
-  const benchLegs = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.36, 0.5), new THREE.MeshStandardMaterial({ color: 0xd9a35a, roughness: 0.4, metalness: 0.4 })); benchLegs.position.set(0, 0.17, 0); kc.add(benchLegs); own(benchLegs.geometry); own(benchLegs.material);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.22, 0.6), new THREE.MeshStandardMaterial({ color: 0xf6e3c8, roughness: 0.5 })); bench.position.set(0, 0.35, 0); kc.add(bench); own(bench.geometry); own(bench.material);
+  const benchLegs = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.36, 0.5), new THREE.MeshStandardMaterial({ color: 0xd9a35a, roughness: 0.4, metalness: 0.4 })); benchLegs.position.set(0, 0.17, 0); kc.add(benchLegs); own(benchLegs.geometry); own(benchLegs.material);
   const backdropTex = neonTexture('2026', '#ffd166', '#ff5ad0'); own(backdropTex);
   const bdMat = new THREE.MeshBasicMaterial({ map: backdropTex, toneMapped: false, transparent: true }); bdMat.color.setScalar(0.75);
   const bd = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 2.8), bdMat); bd.position.set(0, 2.6, -1.35); kc.add(bd); own(bd.geometry); own(bdMat);

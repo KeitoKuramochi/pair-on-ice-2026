@@ -48,7 +48,7 @@ if (el) {
     const n = Math.round(at * 60); for (let i = 0; i < n; i++) api._step(1/60);
     let m = null;
     if (q.get('fa')) { m = api.freezeAt(q.get('fa')); for (let i = 0; i < 4; i++) api._step(0); }
-    api._render(); document.title = 'READY ' + errs.length + ' ' + JSON.stringify(m || api.getPlayerScreenPos()) + (q.get('info') ? JSON.stringify(api._info()) : '');
+    api._render(); document.title = 'READY ' + errs.length + ' ' + JSON.stringify(m || api.getPlayerScreenPos()) + (q.get('co') ? JSON.stringify(api._coach()) : '') + (q.get('info') ? JSON.stringify(api._info()) : '');
   }
 } else if (q.get('freeze')) {
   api._freeze(true);
@@ -56,7 +56,7 @@ if (el) {
   for (let i = 0; i < Math.round(at*60); i++) api._step(1/60);
   if (mode==='result' && q.get('cel')) api.celebrate();
   for (let i = 0; i < (q.get('cel')?30:0); i++) api._step(1/60);
-  api._render(); document.title = 'READY ' + errs.length + ' ' + JSON.stringify(api.getPlayerScreenPos());
+  api._render(); document.title = 'READY ' + errs.length + ' ' + JSON.stringify(api.getPlayerScreenPos()) + (q.get('co') ? JSON.stringify(api._coach()) : '');
 }
 } catch (e) { document.title = 'ERR ' + e.stack; errs.push(e.stack); }
 </script></body></html>

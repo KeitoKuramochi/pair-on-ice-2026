@@ -542,7 +542,7 @@ export function createSkater(cfg) {
       const hemR = baseHem(c);
       k.hemRing.position.set(0, 0.045 - 0.255 + c * 0.06, 0);
       k.hemRing.scale.set(hemR * 1.12, hemR, 1);
-      k.hemRing.visible = true;
+      k.hemRing.visible = !sk.body;
     }
     if (sk.tail) {
       const t = sk.tail;

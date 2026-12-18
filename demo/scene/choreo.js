@@ -557,3 +557,29 @@ export function sitPose(who, t, cheer) {
   }
   return a;
 }
+
+// ---------- コーチ（靴で立つ・座る。スケートはしない）----------
+const COACH_STAND = pose(leg('l', 2, 5, 4), leg('r', 2, 5, 4), arms(10, 4, 12, 10, 4, 12), { spinePitch: 2 });
+const COACH_SIT = pose(leg('l', 88, 8, 90), leg('r', 88, 8, 90), arms(12, 30, 70, 12, 30, 70), { spinePitch: 8, headPitch: -4 });
+const COACH_BOARDS = pose(leg('l', 4, 4, 6), leg('r', 2, 6, 4), arms(18, 62, 80, 18, 62, 80), { spinePitch: 12, headPitch: -6 });
+// kind: 'stand' | 'sit' | 'boards'。talk: 0〜1（話している）。cheer: 喜ぶ（拍手）
+export function coachPose(kind, t, { talk = 0, cheer = false } = {}) {
+  const a = (kind === 'sit' ? COACH_SIT : kind === 'boards' ? COACH_BOARDS : COACH_STAND).slice();
+  const br = Math.sin(t * 1.7);
+  a[IDX.spinePitch] += 0.8 * br; a[IDX.headPitch] += 0.6 * br;
+  if (cheer) {
+    // 胸の前で拍手
+    const c = Math.abs(Math.sin(t * 9));
+    a[IDX.lShFlex] = a[IDX.rShFlex] = 58; a[IDX.lShAbd] = a[IDX.rShAbd] = 8 + 22 * c;
+    a[IDX.lShRot] = a[IDX.rShRot] = -30; a[IDX.lElbow] = a[IDX.rElbow] = 70;
+    a[IDX.headPitch] = -6;
+  } else if (talk > 0) {
+    // 右手で身ぶり、うなずき
+    const g = Math.sin(t * 4.3), g2 = Math.sin(t * 2.1);
+    a[IDX.rShFlex] = lerpN(a[IDX.rShFlex], 38 + 10 * g, talk); a[IDX.rShAbd] = lerpN(a[IDX.rShAbd], 18 + 8 * g2, talk);
+    a[IDX.rElbow] = lerpN(a[IDX.rElbow], 85 + 15 * g, talk); a[IDX.rShRot] = lerpN(a[IDX.rShRot], -25, talk);
+    a[IDX.headPitch] += 4 * Math.sin(t * 6.5) * talk; a[IDX.headYaw] += 6 * g2 * talk;
+  }
+  return a;
+}
+const lerpN = (x, y, k) => x + (y - x) * k;

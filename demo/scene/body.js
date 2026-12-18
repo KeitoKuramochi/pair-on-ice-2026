@@ -48,7 +48,7 @@ function glitterMat(base, color, extra = {}) {
 }
 
 // sk: rig.js の createSkater の戻り値。tmpl: loadBodies() の1つ（gltf）
-export function attachBody(sk, tmpl, scene) {
+export function attachBody(sk, tmpl, scene, opt = {}) {
   if (!tmpl) return null;
   const isMan = sk.isMan, cfg = sk.cfg, pal = cfg.palette;
   const model = cloneSkinned(tmpl.scene);
@@ -73,6 +73,7 @@ export function attachBody(sk, tmpl, scene) {
     const mm = Array.isArray(o.material) ? o.material : [o.material];
     const out = mm.map((m) => {
       const n = m.name || '';
+      if (opt.keepMaterials) { fixMat(m); return m; }
       if (n === 'suit') return glitterMat(mats.suit, null);
       if (n === 'pants') return new THREE.MeshPhysicalMaterial({ color: pal.pants, roughness: 0.5, metalness: 0.15, sheen: 0.6, sheenColor: new THREE.Color(0x8899cc) });
       if (n === 'tights') return new THREE.MeshPhysicalMaterial({ color: pal.tights ?? 0xe8b9a0, roughness: 0.42, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5 });
@@ -133,7 +134,7 @@ export function attachBody(sk, tmpl, scene) {
 
   // ---- 骨組みの見た目を隠す（靴・刃・スカートは残す）----
   const keep = new Set();
-  for (const s2 of ['l', 'r']) sk.legs[s2].foot.traverse((o) => keep.add(o));
+  if (!opt.hideFeet) for (const s2 of ['l', 'r']) sk.legs[s2].foot.traverse((o) => keep.add(o));
   if (sk.skirt) { sk.skirt.layers.forEach((l) => keep.add(l.mesh)); }
   const hidden = [];
   sk.root.traverse((o) => { if (o.isMesh && !keep.has(o) && o.visible) { o.visible = false; hidden.push(o); } });
@@ -147,7 +148,7 @@ export function attachBody(sk, tmpl, scene) {
   const restPelvisLocal = pelvisBone.position.clone();
   const _rq = new THREE.Quaternion(), _pq = new THREE.Quaternion();
   sk.body = { model, bones, map, hidden, scale: s };
-  setupPhotoFace(sk, model);
+  if (!opt.noPhoto) setupPhotoFace(sk, model);
 
   sk.syncBody = function () {
     if (sk.tail) sk.tail.group.visible = false;

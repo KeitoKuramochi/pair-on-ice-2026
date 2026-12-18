@@ -9,7 +9,7 @@ import { NK, mixPose, createSkater } from './scene/rig.js';
 import { createWorld } from './scene/world.js';
 import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
-import { St, strokePose, makeElement, readyPose, sitPose, bumpWin, hold } from './scene/choreo.js';
+import { St, strokePose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose } from './scene/choreo.js';
 
 // ---- ループ状の滑走路 ----
 function makeLoop(L0 = 11, r0 = 6.5) {
@@ -64,8 +64,13 @@ export function createScene(canvas) {
   const pairs = { player: makePair('player'), cpu: makePair('cpu') };
   // 人体モデル（?body=prim で今までの体）
   const useBody = !(typeof location !== 'undefined' && /[?&]body=prim/.test(location.search));
+  // コーチ（人体モデルが読めたときだけ出す）
+  const coach = createSkater({ name: 'coach', build: 'man', scale: 0.92, seed: 7, skinHex: '#e0b896', palette: { suit: 0x3a4048, suit2: 0x3a4048, pants: 0x22283a, trim: 0x9aa0a8, accent: 0x9aa0a8, hair: 0x222222, sheen: 0x888888, hue: 210, glitBase: '#111111', emissive: 0x000000 } });
+  coach.root.visible = false; scene.add(coach.root);
+  const co = { ready: false, talk: 0, x: 0, z: 0, yaw: 0, kind: '' };
   const bodiesReady = useBody ? loadBodies().then((t) => {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
+    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true })) co.ready = true;
     return t;
   }).catch((e) => { console.warn('bodies', e); return null; }) : Promise.resolve(null);
   let which = 'player';
@@ -257,6 +262,7 @@ export function createScene(canvas) {
     }
     snapPose = false;
     man.finish(); woman.finish();
+    updateCoach(dt);
     man.updateSecondary(dt, time); woman.updateSecondary(dt, time);
     man.updateGlint(dt, time); woman.updateGlint(dt, time);
     const land = time < landBoost;
@@ -264,6 +270,26 @@ export function createScene(canvas) {
       const p = S[k].bladePoints[s];
       world.trails.stamp(k + s, p.x, p.z, p.y < 0.035 && !sts[k].free, time, land ? 0.045 : 0.026, land ? 2.4 : 1);
     }
+  }
+
+  // ---- コーチ: キス＆クライでは隣に座る、組み立て画面では横に立つ、演技中はリンクの外から見守る ----
+  const _cv = new THREE.Vector3();
+  function updateCoach(dt) {
+    if (!co.ready || mode === 'title' || (mode === 'perform' && cine && cine.name === 'intro')) { coach.root.visible = false; return; }
+    coach.root.visible = true;
+    co.talk = Math.max(0, co.talk - dt);
+    const talk = Math.min(1, co.talk * 2);
+    let kind, x, z, yaw;
+    if (mode === 'result' || kcOn) { kind = 'sit'; x = 1.6; z = -8.2; yaw = -8; }
+    else if (mode === 'select') { kind = 'stand'; x = 1.55; z = 0.55; yaw = -35; }
+    else { kind = 'stand'; x = -3.6; z = -8.6; yaw = 20; }
+    coach.applyPose(coachPose(kind, time, { talk, cheer: cheer && kind !== 'boards' }));
+    coach.place(x, z, { yaw, lift: -0.085 });
+    coach.look.w = 0.75;
+    if (mode === 'perform' || kind === 'boards') coach.look.t.set((man.root.position.x + woman.root.position.x) / 2, 1.0, (man.root.position.z + woman.root.position.z) / 2);
+    else if (talk > 0 || kind === 'sit') coach.look.t.copy(camera.position);
+    else coach.look.t.set(0, 1.4, 0);
+    coach.finish();
   }
 
   // ---- 映画のようなカメラ演出 ----
@@ -497,6 +523,10 @@ export function createScene(canvas) {
   // ---- 公開 API ----
   const api = {
     bodiesReady,
+    // コーチが話す（秒）。身ぶりとうなずきが入る
+    coachTalk(sec = 2.5) { co.talk = Math.max(co.talk, sec); },
+    hasCoach() { return co.ready; },
+    _coach() { const p = coach.root.position; return { vis: coach.root.visible, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), cine: cine && cine.name, mode }; },
     setFace(img) { pairs.player[playerKey()].setFace(img); api._faceImg = img; },
     setRole(r) {
       role = r === 'flyer' ? 'flyer' : 'lifter';
