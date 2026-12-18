@@ -47,7 +47,7 @@
 | 本物の採点データの集計（30 大会） | [research/protocols/README.md](research/protocols/README.md) |
 | ルール（2025-26／2026-27） | [rules/](rules/README.md) |
 | 日程と大会のルールの要点 | [00_進め方.md](00_進め方.md) |
-| 旧版 | v3 [dataset_v3/](dataset_v3/決定版.md)、v2 [dataset_v2/](dataset_v2/決定版.md)（ゲームの学習ラボが今も使う）、v1・迷路案・最初の見本は [old/](old/) |
+| 旧版 | v3 [dataset_v3/](dataset_v3/決定版.md)、v2 [dataset_v2/](dataset_v2/決定版.md)（ゲームの学習ラボが今も使う） |
 
 ## 動かし方
 
