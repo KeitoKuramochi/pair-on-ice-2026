@@ -352,6 +352,7 @@ export function createScene(canvas) {
       const d = dbg.cam; center.set((man.root.position.x + woman.root.position.x) / 2, 0, (man.root.position.z + woman.root.position.z) / 2);
       if (d.who === 'woman') center.set(woman.root.position.x, 0, woman.root.position.z);
       look.set(center.x, d.ty ?? 1.0, center.z);
+      if (d.bone) { const sk = d.who === 'woman' ? woman : man, b = sk.body && sk.body.bones[d.bone]; if (b) { b.getWorldPosition(look); center.set(look.x, 0, look.z); d.ty = look.y; } }
       const az = d.az + (d.rel ? man.root.rotation.y : 0); want.set(center.x + Math.sin(az) * d.dist, (d.ty ?? 1) + d.h, center.z + Math.cos(az) * d.dist);
       kPos = kLook = 60;
     } else if (mode === 'title') {

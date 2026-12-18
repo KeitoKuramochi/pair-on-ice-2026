@@ -150,6 +150,7 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   const restPelvisLocal = pelvisBone.position.clone();
   const _rq = new THREE.Quaternion(), _pq = new THREE.Quaternion();
   sk.body = { model, bones, map, hidden, scale: s };
+  curlFingers(bones);
   if (!opt.noPhoto) setupPhotoFace(sk, model);
 
   sk.syncBody = function () {
@@ -366,6 +367,16 @@ function setupPonytail(sk, model) {
       b.updateMatrixWorld(true);
     }
   };
+}
+
+// 指を軽く曲げる（休み姿勢の指はまっすぐで板のように見える）。指の骨は骨組みに対応がないので一度だけ回す
+function curlFingers(bones) {
+  const axis = new THREE.Vector3(1, 0, 0); // 骨のローカル +X 回りが手のひら側への曲げ（左右とも）
+  for (const s of ['l', 'r']) for (const f of ['index', 'middle', 'ring', 'pinky']) for (const k of ['01', '02', '03']) {
+    const b = bones[`${f}_${k}_${s}`]; if (!b) continue;
+    const ang = 0.3 * (k === '01' ? 0.8 : 1) * (f === 'index' ? 0.8 : f === 'pinky' ? 1.3 : 1);
+    b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang));
+  }
 }
 
 export function fixMat(m) {

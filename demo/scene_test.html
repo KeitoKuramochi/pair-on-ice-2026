@@ -39,7 +39,7 @@ if (q.get('kc')) api.kissAndCry(q.get('kc') === 'face' ? null : faceCv, true);
 if (q.get('eye')) api.judgeEye(q.get('eye') === '1' ? null : q.get('eye'), true);
 if (q.get('cine')) api.cinematic(q.get('cine'));
 if (q.get('glide')) api.glide(+q.get('glide'));
-const dbgCam = () => { if (q.get('az')) api._dbgCam({ az: +q.get('az'), dist: +(q.get('d')||5), h: +(q.get('h')||0.5), ty: +(q.get('ty')||1), rel: !!q.get('rel'), who: q.get('who') }); };
+const dbgCam = () => { if (q.get('az')) api._dbgCam({ az: +q.get('az'), dist: +(q.get('d')||5), h: +(q.get('h')||0.5), ty: +(q.get('ty')||1), rel: !!q.get('rel'), who: q.get('who'), bone: q.get('bone') }); };
 if (el) {
   api.playElement(el, { success: q.get('ok') !== '0', fall: q.get('fall') === '1', seed: q.get('seed') ? +q.get('seed') : 5 });
   if (q.get('freeze')) {
