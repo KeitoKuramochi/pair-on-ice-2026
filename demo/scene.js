@@ -88,7 +88,7 @@ export function createScene(canvas) {
   let mode = 'title', time = 0, frozen = false, camSnap = true, cheer = false, paused = false, timeScale = 1, camMode = 'broadcast', fovT = 42;
   const ff = { on: false, w: 0 }; const ffPrev = new THREE.Vector3(); let ffYaw = 0, ffInit = false, faceCams = false, faceCut = 0, faceCutN = 0, faceCutStart = false;
   const blend = { from: { man: new Float32Array(NK), woman: new Float32Array(NK) }, t: 99, dur: 0.4 };
-  const startBlend = (d = 0.4) => { blend.from.man.set(man.pose); blend.from.woman.set(woman.pose); blend.t = 0; blend.dur = d; };
+  const startBlend = (d = 0.4) => { blend.from.man.set(man.pose); blend.from.woman.set(woman.pose); blend.t = 0; blend.dur = d; blend.roll = { man: sts.man.roll || 0, woman: sts.woman.roll || 0 }; };
   const queue = []; let running = null;
   const sts = { man: new St(), woman: new St() };
   const camState = { pos: new THREE.Vector3(0, 8, 30), look: new THREE.Vector3(0, 1, 0), side: 0 };
@@ -181,6 +181,7 @@ export function createScene(canvas) {
       pair.yawOff[k] = wrap180(st.wyaw - c.psi);
     }
     pair.v = ctx.el.endSpeed; pair.phase += 0.2;
+    pair.lean = (M.roll || 0) / LEAN_SIGN; // 技の終わりの傾きから滑走の傾きへつなぐ
     startBlend(0.45);
   }
   function startNext() {
@@ -250,6 +251,9 @@ export function createScene(canvas) {
     for (const k of ['man', 'woman']) {
       const st = sts[k], sk = S[k];
       const pose = bw < 1 ? mixPose(blend.from[k], st.pose, bw, bl) : st.pose;
+      // カーブの傾きなど体全体の傾きも、技の切り替わりで急に戻さない
+      const rd = Math.max(blend.dur, 0.6);
+      if (blend.t < rd && blend.roll && !st.free) st.roll = blend.roll[k] + (st.roll - blend.roll[k]) * smooth(blend.t / rd);
       // 関節をなめらかに（約 20ms の追従フィルタ）
       const sm = sk._sm || (sk._sm = new Float32Array(NK));
       if (snapPose || dt > 0.2) sm.set(pose);
