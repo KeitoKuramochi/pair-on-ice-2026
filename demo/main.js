@@ -940,7 +940,7 @@ async function ask(q) {
   try { const c = await withTimeoutNull(LD.cite(q, { answer: ans, el: ctx.el }, AI), 4000); if (c?.text) { ans = c.text; cites = c.cites; } } catch (e) { console.warn('cite', e); }
   ans = String(ans).replace(/\s*\[K\d+\]/g, '');
   if (!cites.length && dbg.instant) { cites = LD.sampleCites(); sample = true; }
-  m.classList.remove('typing'); await typeInto(m, ans);
+  m.classList.remove('typing'); S.call('coachTalk', Math.min(6, 1.2 + ans.length * 0.05)); await typeInto(m, ans);
   if (cites.length) m.append(LU.citeChips(cites));
   if (sample) m.insertAdjacentHTML('beforeend', ' <span class="sample-tag">見本（実測前）</span>');
   try { const near = await LD.nearest(ans, 3); m.append(LU.evidence(near)); $('#chat-log').scrollTop = 1e6; } catch (e) {}
@@ -981,7 +981,7 @@ async function showResult() {
   const alive = () => token === resultToken && (current === 'kc' || current === 'result');
 
   // ---- キス＆クライ：数字が回って止まる ----
-  goto('kc'); S.call('kissAndCry', finalFace, true); S.call('crowd', 1);
+  goto('kc'); S.call('kissAndCry', finalFace, true); S.call('crowd', 1); S.call('coachTalk', 3.5);
   ['#kc-tes', '#kc-pcs', '#kc-ded'].forEach(q => { $(q).textContent = '--'; $(q).classList.remove('rolling'); });
   $('#kc-total').textContent = '0.00'; $('#kc-total').parentElement.classList.remove('fin'); $('#kc-next').hidden = true;
   $('#btn-skip').hidden = false; $('#btn-skip').onclick = () => { rskip = true; };
