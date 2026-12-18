@@ -346,6 +346,7 @@ export function createScene(canvas) {
     let kPos = 3, kLook = 6;
     if (dbg.cam) {
       const d = dbg.cam; center.set((man.root.position.x + woman.root.position.x) / 2, 0, (man.root.position.z + woman.root.position.z) / 2);
+      if (d.who === 'woman') center.set(woman.root.position.x, 0, woman.root.position.z);
       look.set(center.x, d.ty ?? 1.0, center.z);
       const az = d.az + (d.rel ? man.root.rotation.y : 0); want.set(center.x + Math.sin(az) * d.dist, (d.ty ?? 1) + d.h, center.z + Math.cos(az) * d.dist);
       kPos = kLook = 60;
@@ -655,6 +656,7 @@ export function createScene(canvas) {
     },
     // --- デバッグ・テスト用 ---
     _freeze(v = true) { frozen = v; },
+    _sk(k) { return S[k]; },
     _step(dt = 1 / 60) { update(dt); },
     _render: render,
     _dbgCam(c) { dbg.cam = c; },

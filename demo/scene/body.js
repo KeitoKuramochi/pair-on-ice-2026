@@ -55,6 +55,8 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   const bones = {};
   model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
   if (!bones.pelvis) { console.warn('no pelvis bone'); return null; }
+  // 髪の揺れ用の骨を先に足す（形は複製間で共有。重みを書き換えた後は骨が足りないと寸法を測れない）
+  setupPonytail(sk, model);
 
   // ---- 大きさ: 身長を骨組みに合わせる（骨組みは scale 1 で約 1.77 m）----
   model.updateMatrixWorld(true);
@@ -269,6 +271,101 @@ function drawTri(g, img, sx, sy, dx, dy) {
   g.setTransform(a, d, b, e, c, f);
   g.drawImage(img, 0, 0);
   g.restore();
+}
+
+// ---- ポニーテールを揺らす ----
+// MakeHuman の髪は頭の骨だけに付いていて固い。結び目から下の頂点を、後から足した 2 本の骨に付け替え、
+// 重り付きのひも（ベルレ法）で動かす。回転すると遠心力で外へ広がり、止まると下へ垂れる。
+const PT = { root: [0, 0.075, -0.1], seg: [[0, -0.11, -0.035], [0, -0.11, -0.01]], top: 0.075, len: 0.25 };
+function setupPonytail(sk, model) {
+  let hair = null;
+  model.traverse((o) => { if (o.isSkinnedMesh && /ponytail/i.test(o.material?.name || '')) hair = o; });
+  if (!hair) return;
+  const skel = hair.skeleton, hi = skel.bones.findIndex((b) => b.name === 'head');
+  if (hi < 0) return;
+  const head = skel.bones[hi], headInv = skel.boneInverses[hi];
+  const b1 = new THREE.Bone(), b2 = new THREE.Bone();
+  b1.name = 'pony_1'; b2.name = 'pony_2';
+  b1.position.fromArray(PT.root); b2.position.fromArray(PT.seg[0]);
+  head.add(b1); b1.add(b2);
+  const T1 = new THREE.Matrix4().makeTranslation(...PT.root), T2 = new THREE.Matrix4().makeTranslation(...PT.seg[0]);
+  const inv1 = new THREE.Matrix4().copy(T1).invert().multiply(headInv);
+  const inv2 = new THREE.Matrix4().multiplyMatrices(T1, T2).invert().multiply(headInv);
+  const n = skel.bones.length;
+  hair.bind(new THREE.Skeleton(skel.bones.concat([b1, b2]), skel.boneInverses.concat([inv1, inv2])), hair.bindMatrix);
+  // 重みの付け替え（形は複製間で共有なので 1 度だけ）
+  const g = hair.geometry;
+  if (!g.userData.ponyDone) {
+    g.userData.ponyDone = true;
+    const pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new THREE.Vector3();
+    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // 頭の形（頭の骨の座標）。つながった部品ごとに分け、下へ長く垂れる部品だけを尻尾とみなす
+    const hp = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(hair.bindMatrix).applyMatrix4(headInv); v.toArray(hp, i * 3); }
+    const par = new Int32Array(pos.count).map((_, i) => i);
+    const f = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    const same = new Map();
+    for (let i = 0; i < pos.count; i++) { const k = Math.round(hp[i * 3] * 1e4) + ',' + Math.round(hp[i * 3 + 1] * 1e4) + ',' + Math.round(hp[i * 3 + 2] * 1e4); if (same.has(k)) par[f(i)] = f(same.get(k)); else same.set(k, i); }
+    const ix = g.index;
+    for (let t = 0; t < ix.count; t += 3) { const a = f(ix.getX(t)); par[f(ix.getX(t + 1))] = a; par[f(ix.getX(t + 2))] = a; }
+    const minY = new Map();
+    for (let i = 0; i < pos.count; i++) { const r = f(i); minY.set(r, Math.min(minY.get(r) ?? 9, hp[i * 3 + 1])); }
+    for (let i = 0; i < pos.count; i++) {
+      if (minY.get(f(i)) > -0.12) continue;
+      v.fromArray(hp, i * 3);
+      const u = (PT.top - v.y) / PT.len;
+      const a = sm(0.0, 0.3, u), b = sm(0.35, 0.85, u);
+      si.setXYZW(i, hi, n, n + 1, 0); sw.setXYZW(i, 1 - a, a * (1 - b), a * b, 0);
+    }
+    si.needsUpdate = sw.needsUpdate = true;
+  }
+  const st = { p: [new THREE.Vector3(), new THREE.Vector3()], o: [new THREE.Vector3(), new THREE.Vector3()], init: false };
+  const r0 = new THREE.Vector3(), rest = [new THREE.Vector3(), new THREE.Vector3()], d = new THREE.Vector3(), dr = new THREE.Vector3();
+  const qw = new THREE.Quaternion(), qp = new THREE.Quaternion(), qr = new THREE.Quaternion();
+  const G = new THREE.Vector3(0, -9.8, 0), tmp = new THREE.Vector3();
+  const prev = sk.updateSecondary;
+  sk.updateSecondary = function (dt, time) {
+    prev.call(sk, dt, time);
+    if (!sk.root.visible) return;
+    // 休み姿勢の位置（頭に固定したときの各節の先）
+    b1.quaternion.identity(); b2.quaternion.identity(); b1.updateMatrixWorld(true);
+    b1.getWorldPosition(r0); b2.getWorldPosition(rest[0]); rest[1].copy(b2.localToWorld(tmp.fromArray(PT.seg[1])));
+    const L = [rest[0].distanceTo(r0), rest[1].distanceTo(rest[0])];
+    if (!st.init || st.p[0].distanceTo(rest[0]) > 0.6 || dt <= 0) {
+      for (let k = 0; k < 2; k++) { st.p[k].copy(rest[k]); st.o[k].copy(rest[k]); }
+      st.init = true;
+      if (dt <= 0) return;
+    }
+    const h = Math.min(dt, 1 / 30);
+    for (let k = 0; k < 2; k++) {
+      const p = st.p[k], o = st.o[k];
+      tmp.subVectors(p, o).multiplyScalar(0.9);           // 空気の抵抗
+      o.copy(p); p.add(tmp).addScaledVector(G, h * h);
+      p.lerp(rest[k], 1 - Math.exp(-h * 9));                // 髪のこし（頭の向きへ戻ろうとする）
+    }
+    for (let it = 0; it < 2; it++) {
+      const a = r0;
+      for (let k = 0; k < 2; k++) {
+        const base = k === 0 ? a : st.p[0];
+        d.subVectors(st.p[k], base); const len = d.length() || 1;
+        st.p[k].copy(base).addScaledVector(d, L[k] / len);
+      }
+    }
+    // 骨の向き: 休み方向 → 今の方向
+    const bones = [b1, b2], from = [r0, st.p[0]];
+    for (let k = 0; k < 2; k++) {
+      const b = bones[k];
+      b.parent.getWorldQuaternion(qp);
+      dr.subVectors(rest[k], k === 0 ? r0 : rest[0]).normalize();
+      if (k === 1) { b1.getWorldQuaternion(qw); dr.fromArray(PT.seg[1]).applyQuaternion(qw).normalize(); }
+      d.subVectors(st.p[k], from[k]).normalize();
+      qr.setFromUnitVectors(dr, d);
+      b.parent.getWorldQuaternion(qw);
+      qw.premultiply(qr);                                   // 世界での向き = 回転 × 親の向き
+      b.quaternion.copy(qp.invert().multiply(qw));
+      b.updateMatrixWorld(true);
+    }
+  };
 }
 
 export function fixMat(m) {
