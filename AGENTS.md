@@ -4,7 +4,7 @@
 
 ## 要点
 - 作品：ペアスケートの採点がわかるブラウザ 3D ゲーム（`demo/`）。ハッカソンの締切は 2026-12-21 18:00
-- 学習データの正：`dataset_v3/`（作り直しは `node dataset_v3/make_v3.mjs`）。`dataset_v2/` は旧版
+- 学習データの正：`dataset_v4/`（作り直しは `node dataset_v4/make_v4.mjs`）。`dataset_v3/`・`dataset_v2/` は旧版
 - Adaption に任せるのは 構成の採点・実況・コーチ（関西弁）の 3 つ。点数の計算はルール（`demo/game.js`）
 
 ## 動かし方・テスト
@@ -12,7 +12,7 @@
 cd demo && python3 -m http.server 8770      # http://localhost:8770/
 node demo/test_game.mjs
 node demo/lab/test_lab.mjs
-node dataset_v3/make_v3.mjs                  # 実名・計算・重なりの検査つき
+node dataset_v4/make_v4.mjs                  # 実名・計算・重なりの検査つき
 ```
 
 ## 守ること
