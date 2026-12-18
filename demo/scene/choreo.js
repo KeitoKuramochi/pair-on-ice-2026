@@ -28,9 +28,9 @@ const armsBoth = (abd, flex, el) => arms(abd, flex, el, abd, flex, el);
 
 // ---------------- ストローク（滑走） ----------------
 const SC = {
-  flex: [14, 14, 13, 11, 9, 5, -8, -15, -11, 4],
+  flex: [20, 21, 20, 17, 13, 6, -8, -16, -11, 8],
   abd: [1, 0, 1, 2, 5, 14, 28, 33, 20, 7],
-  knee: [30, 33, 34, 33, 29, 22, 9, 4, 16, 30],
+  knee: [40, 44, 45, 43, 37, 26, 10, 4, 18, 36],
   ankle: [0, 0, 0, 0, 2, 8, 22, 32, 22, 8],
   level: [1, 1, 1, 1, 1, 0.85, 0.3, 0, 0.2, 0.7],
 };
@@ -49,7 +49,7 @@ export function strokePose(phase, o = {}) {
   const c = Math.cos(Math.PI * 2 * (phase - 0.15)), sn = Math.sin(Math.PI * 2 * (phase - 0.15));
   set('pelvisX', 0.032 * c * amp); set('pelvisRoll', -2.5 * c); set('spineRoll', 2.5 * c);
   set('spineYaw', 6 * sn * amp); set('pelvisYaw', -3 * sn * amp);
-  set('spinePitch', man ? 6 : 9); set('headPitch', -2); set('headYaw', -3 * sn);
+  set('spinePitch', man ? 11 : 13); set('headPitch', -7); set('headYaw', -3 * sn);
   const asn = Math.sin(Math.PI * 2 * phase);
   set('lShFlex', 10 + 13 * asn * amp); set('rShFlex', 10 - 13 * asn * amp);
   set('lShAbd', 30 + 5 * c); set('rShAbd', 30 - 5 * c);
