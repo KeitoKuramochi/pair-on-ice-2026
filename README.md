@@ -12,7 +12,7 @@
 |---|---|
 | 発表用のまとめ（何を・なぜ・効果） | [docs/発表.md](docs/発表.md) |
 | ゲーム本体 | [demo/](demo/)（`index.html` から） |
-| 学習データ 決定版（12/18 会議：構成採点・実況・コーチ） | [dataset_v3/決定版.md](dataset_v3/決定版.md)、学習用 [train.csv](dataset_v3/train.csv)（4,675 行）、評価用 [eval.csv](dataset_v3/eval.csv)（141 問） |
+| 学習データ 決定版（12/18 会議：構成採点・実況・コーチ） | [dataset_v3/決定版.md](dataset_v3/決定版.md)、学習用 [train.csv](dataset_v3/train.csv)（4,797 行）、評価用 [eval.csv](dataset_v3/eval.csv)（141 問） |
 | 経緯と設計（何をしたくて、どうやったか。AI もまずここ） | [docs/経緯と設計.md](docs/経緯と設計.md)、[AGENTS.md](AGENTS.md) |
 | 旧版の学習データ（記録として残す。今は使わない） | v2 [dataset_v2/](dataset_v2/決定版.md)（6,412 行）／v1 [dataset/](dataset/README.md)（5,100 行）／最初の見本 [学習データ見本.csv](学習データ見本.csv)／やめた迷路案 [dataset_maze/](dataset_maze/README.md) |
 | 学習の見せ場の作り（学習ラボ・評価スクリプト） | [demo/lab/](demo/lab/) |

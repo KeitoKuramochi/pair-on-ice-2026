@@ -11,12 +11,13 @@
   "coach_real.csv": 195,
   "coach_qa.csv": 763,
   "coach_trivia.csv": 141,
-  "coach_meta.csv": 300
+  "coach_meta.csv": 300,
+  "coach_pairs.csv": 122
  },
- "train": 4675,
+ "train": 4797,
  "byTag": {
-  "コーチ": 2599,
   "構成採点": 1176,
+  "コーチ": 2721,
   "実況": 900
  },
  "eval": 141,
