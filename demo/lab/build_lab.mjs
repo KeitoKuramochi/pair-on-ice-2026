@@ -33,7 +33,7 @@ for (const f of CSV_FILES) {
 out('index.json', { source: path.relative(path.resolve(HERE, '../..'), DATASET_DIR), total, rows: idx });
 const dataCard = MAN?.dataCard ? { ...MAN.dataCard, source: path.relative(path.resolve(HERE, '../..'), DATASET_DIR), rows: total } : {
   name: 'PAIR ON ICE 2026 学習データ（v1・プログラム生成）', source: path.relative(path.resolve(HERE, '../..'), DATASET_DIR), rows: total, format: 'CSV（prompt, completion）', language: '日本語',
-  generator: `dataset/make_dataset.mjs（seed ${DATASET_SEED}、再生成可）`,
+  generator: `old/dataset_v1/make_dataset.mjs（seed ${DATASET_SEED}、再生成可）`,
   tasks: ['実況 1 行', '技の解説（ここを見る・点の理由）', '演技構成点 3 項目', '助言', '総合講評'],
   origin: 'ゲームの採点関数で合成。実況の言い回しは公開されている放送字幕の型を抽出して整えたもの（元の文は載せない）',
   privacy: '選手・解説者・コーチの名前は除去し、生成時にブロックリストで検査',

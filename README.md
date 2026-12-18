@@ -4,54 +4,64 @@
 
 > 見て、滑って、見直すと、フィギュアスケートの点数がわかる。
 
-ペアスケートの採点のしくみと見方が、遊ぶうちにわかるブラウザ 3D ゲーム。審判・実況・解説は、本物の ISU 採点表とスケートの知識で学習させた自分たち専用のモデル（Adaption AutoScientist）が担当する。
+ペアスケートの採点のしくみと見方が、遊ぶうちにわかるブラウザ 3D ゲーム。構成の採点・実況・コーチ（関西弁）は、Adaption で学習させた自分たち専用のモデルが担当し、点数の計算はルールで行う。
 
-## このリポジトリの地図
+## 共有事項（12/18 時点）
+
+**締切**：12/21（月）18:00 提出（動画 30〜90 秒・GitHub・作品名・キャッチコピー）→ 20:00 デモデイ（3 分）
+
+**学習の状況**：Adaption に 2 本を投入済み（12/18 15:30 ごろ）
+
+| | 中身 | 終わる目安 |
+|---|---|---|
+| A | 学習データ v4（5,871 行）をそのまま | 12/18 17:00 ごろ |
+| B | v4 を Adaption で 3 万行ほどに増やし、内容の見直しもかけたもの | 12/18 23:30 ごろ |
+
+どちらも、データの整形（Adaptive Data）が終わってから AutoScientist（10B 未満のモデル）で学習する。学習には最大 2 日かかる。
+
+**注意**：学習したモデルは、Adaption の中では動かせない（運営の回答）。重みをダウンロードし、自分たちで動かす必要がある。
+
+**やること**
+
+- [ ] A・B の Adaptive Data が終わったら、AutoScientist を投入する（倉持）
+- [ ] ゲームが AI に聞く形を v4 の形（【構成採点】【実況】【コーチ】）に合わせる
+- [ ] 学習後、重みを落として動かし、[dataset_v4/eval.csv](dataset_v4/eval.csv) で学習前と比べる。発表の数字（今は見本）を実測に差し替える
+- [ ] 紹介動画（30〜90 秒）・3 分の発表・発表者を決める
+- [ ] 提出の直前に、リポジトリを公開する
+
+**チームで決めること**
+
+- 構成採点を、ゲームの点とは別の「本物ならこのくらい」という参考表示にするか（れのあは、点はルールだけで出したい）
+- ゲームを 2026-27 のルールに合わせるか
+
+## どこに何があるか
 
 | 見たいもの | 場所 |
 |---|---|
-| 発表用のまとめ（何を・なぜ・効果） | [docs/発表.md](docs/発表.md) |
+| 発表用のまとめ | [docs/発表.md](docs/発表.md) |
+| 経緯と設計（AI もまずここ） | [docs/経緯と設計.md](docs/経緯と設計.md)、[AGENTS.md](AGENTS.md) |
 | ゲーム本体 | [demo/](demo/)（`index.html` から） |
-| 学習データ 決定版 v4（構成採点・実況・コーチ＋れのあの追加データ） | [dataset_v4/決定版.md](dataset_v4/決定版.md)、学習用 [train.csv](dataset_v4/train.csv)（5,871 行）、評価用 [eval.csv](dataset_v4/eval.csv)（156 問） |
-| 学習データ v3（12/18 会議の最初の版） | [dataset_v3/決定版.md](dataset_v3/決定版.md) |
-| 経緯と設計（何をしたくて、どうやったか。AI もまずここ） | [docs/経緯と設計.md](docs/経緯と設計.md)、[AGENTS.md](AGENTS.md) |
-| 旧版の学習データ（記録として残す。今は使わない） | v2 [dataset_v2/](dataset_v2/決定版.md)（6,412 行）／v1 [dataset/](dataset/README.md)（5,100 行）／最初の見本 [学習データ見本.csv](学習データ見本.csv)／やめた迷路案 [dataset_maze/](dataset_maze/README.md) |
-| 学習の見せ場の作り（学習ラボ・評価スクリプト） | [demo/lab/](demo/lab/) |
-| スケートの知識 260 件（出典つき） | [research/knowledge.md](research/knowledge.md)、[research/sources.md](research/sources.md) |
+| **学習データ（決定版 v4）** | [dataset_v4/決定版.md](dataset_v4/決定版.md)、[train.csv](dataset_v4/train.csv)（5,871 行）、[eval.csv](dataset_v4/eval.csv)（156 問） |
+| れのあの提案・調査 | [docs/](docs/)（`提案_れのあ*.md`、`データ収集_れのあ_1218.md`、`構成点と過去ルール_れのあ_1218.md`） |
+| スケートの知識 260 件（出典つき） | [research/knowledge.md](research/knowledge.md) |
 | 本物の採点データの集計（30 大会） | [research/protocols/README.md](research/protocols/README.md) |
-| 学習に使える動画 200 本の一覧 | [research/videos_public.csv](research/videos_public.csv) |
-| 基礎点の確認（2025-26 公式） | [research/sov_check.md](research/sov_check.md) |
-| 進め方・日程 | [00_進め方.md](00_進め方.md) |
-| 音の出典 | [demo/sounds/CREDITS.md](demo/sounds/CREDITS.md) |
+| ルール（2025-26／2026-27） | [rules/](rules/README.md) |
+| 日程と大会のルールの要点 | [00_進め方.md](00_進め方.md) |
+| 旧版 | v3 [dataset_v3/](dataset_v3/決定版.md)、v2 [dataset_v2/](dataset_v2/決定版.md)（ゲームの学習ラボが今も使う）、v1・迷路案・最初の見本は [old/](old/) |
 
 ## 動かし方
 
 ```bash
-cd demo
-python3 -m http.server 8770
-# ブラウザで http://localhost:8770/
+cd demo && python3 -m http.server 8770    # http://localhost:8770/
+node demo/test_game.mjs                    # テスト
+node demo/lab/test_lab.mjs
+node dataset_v4/make_v4.mjs                # 学習データを作り直す（CSV は手で直さない）
 ```
 
-- 重いときは自動で画質を下げる。最高画質で見るときは `http://localhost:8770/?hq`、3D なしは `?nogl`。
-- 画面を直接開く: `#lab`（学習ラボ）`#judge`（AI ジャッジ席）`#cmp`（学習前後）`#guess`（あなた vs AI）`#ask`（質問）`#watch` `#perform` `#replay` `#result`
-- 本物のモデルを使うとき（任意）: キーは環境変数だけに入れる。
+- 画質を最高にするときは `?hq`、3D なしは `?nogl`。
+- 画面を直接開くときは `#lab`・`#judge`・`#cmp`・`#guess`・`#ask` など。
+- API キーは環境変数だけに入れる。
 
-```bash
-ADAPTION_API_KEY=... ADAPTION_MODEL=... ADAPTION_BASE_MODEL=... node demo/server.mjs
-node demo/lab/eval_models.mjs            # 学習前後の実測（demo/lab/results.json を作り直す）
-```
+## 入れていないもの
 
-- テスト: `node demo/test_game.mjs`、`node demo/lab/test_lab.mjs`、`node dataset_v2/check_v2.mjs`
-
-## いまの状態（2026-12-18）
-
-- 遊べる: 見る → 遊ぶ → 見直す → わかる の通し、学習の見せ場 S1〜S6
-- 実データ: 審判の点のばらつき・根拠の学習データ・知識 260 件
-- 学習データ v4 ができた（v3 にれのあの採点表・豆知識・実況調査から選んで追加）。AutoScientist への投入はこれから
-- **見本のまま**: 学習前後の数字（勝率 72% など）と AI の答え。学習後に実測へ差し替える
-- ゲームが AI に聞く形はまだ v2 のまま。v3／v4 の形（【構成採点】【実況】【コーチ】）に合わせるのはこれから
-- 未確認: 本物の Adaption / YouCam API、スマホ、実機の fps
-
-## 入れていないもの（.gitignore）
-
-選手の実名を含むもの（採点表の PDF と対応表、動画の題名入り一覧、中継の字幕）、主催者の配布資料、やめた迷路案のゲーム本体。実在の選手の名前・顔は画面にも学習データにも出さない。
+選手の実名を含むもの（採点表の原本・中継の字幕・動画の一覧）と、主催者の配布資料。実在の選手の名前と顔は、画面にも学習データにも出さない。
