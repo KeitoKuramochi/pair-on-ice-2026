@@ -801,12 +801,19 @@ function rpSetCur(k) {
   $('#rp-watch').innerHTML = `<h3>${k + 1}. ${r.el.name}<b class="pt ${row.total < r.el.bv * .85 ? 'neg' : ''}">${fmt(row.total)}</b></h3>
     <div class="wchips">${wpFor(r.el).slice(0, 2).map(t => `<span class="wchip">${chipTxt(t)}</span>`).join('')}</div>
     <p class="one"><span class="rchip ${rchipCls(row, r.result)}">${rchipTxt(row, r.result)}</span> 基礎点 ${fmt(row.bv)} → <b>${fmt(row.total)}</b></p>
+    ${coachHtml(r)}
     <div class="rrow"><details><summary>くわしく</summary><p>${full}</p></details><button class="btn small ideal${bad ? ' pulse' : ''}" id="rp-ideal">成功例を見る</button></div>`;
   $('#measure').hidden = true; rp.jtok++;
   // 技のあいだは、ジャッジ席も伏せた札にもどす
   if (rp.tab === 'judge') holdJudge();
   else if (rp.tab === 'cmp') { $('#cbox').innerHTML = '<p class="idle">技を見ています…</p>'; $('#cevi').innerHTML = ''; }
   else if (rp.tab === 'guess') { $('#gbox').innerHTML = '<p class="idle">技を見ています…</p>'; $('#g-next').hidden = true; }
+}
+// 学習した A（Adaption で学習・Mac で事前に生成）のコーチのひとこと。なければ出さない
+function coachHtml(r) {
+  let t = null; try { t = AI?.coachLine?.(r.el, r.result, r.grade || 'good'); } catch (e) {}
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  return t ? `<p class="coach"><span class="who">コーチ（学習した AI）</span>${esc(t)}</p>` : '';
 }
 function holdJudge() { $('#jevi').innerHTML = ''; LU.showJudge($('#jbox'), { judges: Array(9).fill(0), lo: -1, hi: -1, goe: 0, features: [], sample: false }, { hold: true }); }
 

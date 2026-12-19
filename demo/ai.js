@@ -24,7 +24,7 @@ async function api(path, body, { raw = false, timeout = 10000 } = {}) {
 }
 
 // 実際にモデルを使えているかの目安（画面のバッジ用）。最後に成功した経路を持つ
-export const status = { ask: 'rule', pcs: 'rule', commentary: 'rule', advice: 'rule', live: 'rule', judge: 'rule', youcam: 'mock' };
+export const status = { ask: 'rule', pcs: 'rule', commentary: 'rule', advice: 'rule', live: 'rule', judge: 'rule', youcam: 'mock' };   // live は 'modelA'（事前生成の A）も
 
 // ---------- 質問タイム ----------
 // context = { el, row, result, scores }（いま見ている技と採点表。どれも省略可）
@@ -106,15 +106,33 @@ for (const el of ELEMENTS) {
 function programEls(program) {
   return program.map((p) => (typeof p === 'string' ? ELEMENTS.find((e) => e.id === p) : p)).filter(Boolean);
 }
-// 同期・遅延ゼロ。位置（冒頭・最後）も反映した実況をルールベースで返す
+// ---------- 学習したモデル A の答え（Mac で事前に生成した demo/model_A_lines.json）----------
+// サーバーも鍵もなしで、学習した A の実況とコーチ（関西弁）が出る。ファイルがなければルールベース。
+// 形: { live: {elId: {kind: [1〜7 番目の行]}}, coach: {elId: {kind: {grade: 行}}} }
+export let modelA = null;
+export const modelAReady = fetch(new URL('./model_A_lines.json', import.meta.url))
+  .then((r) => (r.ok ? r.json() : null)).then((j) => { modelA = j; return j; }).catch(() => null);
+
+// 見直しの画面に出すコーチのひとこと（学習した A）。なければ null
+export function coachLine(el, result, grade = 'good') {
+  const c = modelA?.coach?.[el.id]?.[G.liveKind(result)];
+  return (c && (c[grade] || c.good)) || null;
+}
+
+// 同期・遅延ゼロ。学習した A の実況（何番目かも合わせる）があればそれ、なければルールベース
 export function liveLinesNow(program) {
   const els = programEls(program), out = {};
+  let n = 0;
   els.forEach((el, i) => {
     out[el.id] = {};
     for (const kind of Object.keys(G.KIND_RESULT)) {
+      const m = modelA?.live?.[el.id]?.[kind];
+      const line = m && m[i === els.length - 1 ? m.length - 1 : Math.min(i, m.length - 2)];   // 最後の技は「最後の要素」の行
+      if (line) { out[el.id][kind] = [line]; n++; continue; }
       out[el.id][kind] = [0, 1, 2].map((v) => G.liveCall(el, G.KIND_RESULT[kind], { index: i, total: els.length, stamina: 100, combo: 0, variant: v }));
     }
   });
+  if (n) status.live = 'modelA';
   return out;
 }
 
