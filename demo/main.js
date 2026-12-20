@@ -300,7 +300,7 @@ let ackKey = '';             // コーチの「このまま」を選んだ構成
 
 // ---- 作戦室: 1) 7 種類の枠ごとに技を選ぶ → 2) 順番を決める ----
 // ショートは 7 種類を 1 つずつ（Rule 620）。枠に種類の名前が付いているので、決まりが形でわかる。
-// ショートで使えない技（SP 外）も選べる。選ぶと、演技の前にコーチが止める
+// ショートで使えない技（SP 外）は出さない
 let bStep = 'pick', openType = null;
 const DIFF = [['やさしい', ['2', '1']], ['ふつう', ['3']], ['攻める', ['4']]];   // レベルの代わりに見せる 3 段
 const ROT = { '2': 'ダブル', '3': 'トリプル' };
@@ -319,10 +319,10 @@ function restoreSlots() {
   // 前回の構成。種類ごとに 1 つだけ残す
   const seen = new Set();
   slots = Array(PROGRAM_SIZE).fill(null);
-  (save.lastProgram || []).slice(0, PROGRAM_SIZE).forEach((id, i) => { const e = id && elById(id); if (!e || isLocked(id) || seen.has(e.type)) return; seen.add(e.type); slots[i] = id; });
+  (save.lastProgram || []).slice(0, PROGRAM_SIZE).forEach((id, i) => { const e = id && elById(id); if (!e || !e.sp || isLocked(id) || seen.has(e.type)) return; seen.add(e.type); slots[i] = id; });
 }
 function setPick(id) {
-  const e = elById(id); if (!e) return;
+  const e = elById(id); if (!e || !e.sp) return;
   if (isLocked(id)) { A.play('miss'); toast(`${e.name} は <b>${condText(lockOf(id))}</b>`, 2400); return; }
   const j = typeAt(e.type), old = j >= 0 ? elById(slots[j]) : null;
   if (old && old.id === id) return;
@@ -365,7 +365,7 @@ function renderPick() {
     if (open) {
       row.append(mk('p', 'tpr', `ショートでは ${s.rule}`));
       const g = mk('div', 'opts');
-      FAMILIES.filter(f => f.type === t).sort((a, b) => b.sp - a.sp).forEach(f => g.append(optCard(f)));
+      FAMILIES.filter(f => f.type === t && f.sp).forEach(f => g.append(optCard(f)));
       row.append(g);
     }
     box.append(row);

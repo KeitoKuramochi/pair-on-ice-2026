@@ -246,10 +246,10 @@ export function createCoachRoom(o) {
     q = String(q || '').trim(); if (!q) return;
     const { named, type: ty } = findTopic(q, o.els());
     if (ty && WHAT_Q.test(q)) {
-      const list = o.els().filter((e) => e.type === ty);
+      const list = o.els().filter((e) => e.type === ty && e.sp);
       const can = list.filter((e) => !o.isLocked(e.id)), lock = list.filter((e) => o.isLocked(e.id));
       const nn = o.noteFor(ty); if (nn) setTimeout(() => o.learn(nn.id), 50);
-      return say(`<b>${TYPE_JA[ty]}</b>は、${TYPE_ABOUT[ty]}。${nn ? `\n${REAL}見どころは「<b>${nn.see}</b>」。` : ''}\n${can.length ? `いま使えるのは ${can.length} 個。基礎点は ${f2(Math.min(...can.map((e) => e.bv)))}〜${f2(Math.max(...can.map((e) => e.bv)))} や。` : 'いまはまだ使えへん。'}${lock.length ? `ほかに ${lock.length} 個、条件を満たすと使えるようになる。` : ''}${list.some((e) => !e.sp) ? `\n${list.filter((e) => !e.sp).map((e) => `「${e.name}」`).join('、')}はショートでは使えへん。比べるために置いてある。` : ''}`,
+      return say(`<b>${TYPE_JA[ty]}</b>は、${TYPE_ABOUT[ty]}。${nn ? `\n${REAL}見どころは「<b>${nn.see}</b>」。` : ''}\n${can.length ? `いま使えるのは ${can.length} 個。基礎点は ${f2(Math.min(...can.map((e) => e.bv)))}〜${f2(Math.max(...can.map((e) => e.bv)))} や。` : 'いまはまだ使えへん。'}${lock.length ? `ほかに ${lock.length} 個、条件を満たすと使えるようになる。` : ''}`,
         { actions: can.filter((e) => e.sp).sort((a, b) => b.rate - a.rate).slice(0, 2).map((e) => ({ label: `「${e.name}」を詳しく`, fn: () => explain(e) })) });
     }
     const el = named || lastEl;
