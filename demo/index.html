@@ -97,37 +97,20 @@
   <!-- ========== BUILDER ========== -->
   <section class="screen rb" id="s-builder">
     <div class="rb-left glass" id="rb-left">
-      <!-- 演技の順番（7 つ） -->
-      <div class="rb-prog">
-        <div class="rb-row"><h2 class="rb-h">あなたの演技 <small>あと <b id="need">7</b> つ</small><span id="b-stats" class="bstats" hidden></span></h2>
-          <div class="rb-tbtn"><button class="btn ghost small" id="btn-auto">おまかせ</button><button class="btn ghost small" id="btn-clear">クリア</button><button class="btn ghost small" id="btn-b-watch">お手本を見る</button></div></div>
-        <div class="slots" id="slots" role="list" aria-label="演技の順番（7 つ）"></div>
-        <div class="sp-check" id="sp-check" aria-live="polite"></div>
-        <div class="rb-sum">
-          <div class="rb-exp"><small>期待得点</small><b id="fc-exp">0.00</b></div>
-          <div class="rb-sta"><small>体力 <span>残り <b id="fc-sta">100</b></span></small><div class="fc-bar" id="fc-bar"></div></div>
-          <div class="rb-risk"><small>リスク</small><b id="fc-risk" class="risk low">--</b></div>
-          <b id="fc-bv" hidden>0.00</b>
-        </div>
-      </div>
-      <!-- 技の一覧 -->
-      <div class="rb-pick">
-        <div class="rb-row"><h2 class="rb-h">技を選ぶ <small>クリックで演技に入れる。<b>?</b> でくわしく見る</small></h2>
-          <div class="rb-legend"><i class="lv lv-s">安定</i><i class="lv lv-m">ふつう</i><i class="lv lv-h">難しい</i><span>＝失敗しにくさ</span></div></div>
-        <div class="cards" id="cards"></div>
-        <div id="ftabs" hidden></div><select id="sort" hidden><option value="std">std</option></select>
-      </div>
-      <button class="btn rb-start" id="btn-perform" disabled>7 つ選んだら 演技スタート</button>
+      <div class="rb-row"><h2 class="rb-h" id="b-title">あなたのショート</h2>
+        <div class="rb-tbtn"><button class="btn ghost small" id="btn-auto-order" hidden>おすすめの順番</button><button class="btn ghost small" id="btn-b-watch">お手本を見る</button></div></div>
+      <!-- 1. 7 種類の枠ごとに選ぶ -->
+      <div class="tp-list" id="tp-list"></div>
+      <!-- 2. 順番を決める -->
+      <div class="od-list" id="od-list" hidden></div>
+      <p class="b-est" id="b-est" hidden></p>
+      <div class="b-foot"><button class="btn ghost" id="btn-back-pick" hidden>← 技を選び直す</button><button class="btn rb-start" id="btn-next" disabled>あと 7 種類</button></div>
     </div>
     <!-- コーチ -->
     <div class="rb-say" id="rb-say" aria-live="polite"><div class="rb-name">コーチ</div><div class="rb-text" id="rb-text"></div><div class="rb-acts" id="rb-acts"></div></div>
     <div class="rb-coach glass" id="rb-coach">
       <div class="rb-asks">
-        <button class="chip" data-c="next">次は何をする？</button>
         <button class="chip" data-c="rec">おすすめの構成</button>
-        <button class="chip" data-c="tips">組み合わせのコツ</button>
-        <button class="chip" data-c="check">この構成どう？</button>
-        <button class="chip real-c" data-c="watch">観戦のコツ</button>
         <button class="chip note-c" data-c="notes">観戦ノート</button>
       </div>
       <form class="rb-ask" id="rb-ask"><input id="rb-q" type="text" maxlength="200" placeholder="コーチに質問する（例：スローって何？）" autocomplete="off"><button class="btn small" type="submit">聞く</button></form>
@@ -259,7 +242,6 @@
 <div id="wipe" class="wipe" aria-hidden="true"><b>REPLAY</b></div>
 <div id="toast" class="toast" hidden></div>
 <button class="fab skip" id="btn-skip" hidden>スキップ &raquo;</button>
-<div id="steps" hidden><span data-s="0">見る</span><i>&rsaquo;</i><span data-s="1">遊ぶ</span><i>&rsaquo;</i><span data-s="2">見直す</span><i>&rsaquo;</i><span data-s="3">わかる</span></div>
 <button class="fab voice" id="btn-voice" aria-label="実況の声" hidden>声 ON</button>
 <button class="fab" id="btn-mute" aria-label="音">音 ON</button>
 <button class="bigpause" id="btn-pause" aria-label="一時停止 (P)" hidden><u class="pbars"></u></button>

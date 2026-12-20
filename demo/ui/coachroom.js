@@ -151,7 +151,7 @@ export function createCoachRoom(o) {
   // ---- 場面ごとのせりふ ----
   function next() {
     const l = cur(), n = o.size - l.length, ev = evaluate(l);
-    if (!l.length) return say(`ほな作戦立てよか。${REAL}${spLine()}。\n左の一覧で技を押したら演技に入る。同じ技でもレベルや回転数を選べるで。迷ったら「おすすめの構成」から選んでもええ。`,
+    if (!l.length) return say(`ほな作戦立てよか。${REAL}${spLine()}。\n左の 7 つの枠を上から押して、技を 1 つずつ選んでな。難しさは「やさしい・ふつう・攻める」で選べる。迷ったら「おすすめの構成」でもええ。`,
       { point: true, actions: [{ label: 'おすすめを見せて', fn: rec }, { label: 'まず何から選ぶ？', fn: firstPick }] });
     if (problems(l).length) return stop(problems(l));
     if (n > 0) {
@@ -163,7 +163,7 @@ export function createCoachRoom(o) {
   function firstPick() {
     const t = SP_TYPES.find((x) => !cur().some((e) => e.type === x)) || 'lift';
     const e = [...legal(t)].sort((a, b) => b.rate - a.rate)[0];
-    say(`7 つの種類はどれから選んでもええ。迷ったら<b>${TJ(t)}</b>からいこか。${e ? `いちばん失敗しにくいのは「${e.name}」（基礎点 ${f2(e.bv)}、成功率 ${pct(e.rate)}%）。` : ''}\nレベルや回転数を上げると基礎点は上がるけど、そのぶん失敗しやすい。そこが作戦や。`,
+    say(`7 つの種類はどれから選んでもええ。迷ったら<b>${TJ(t)}</b>からいこか。${e ? `いちばん失敗しにくいのは「${e.name}」（基礎点 ${f2(e.bv)}、成功率 ${pct(e.rate)}%）。` : ''}\n難しさを上げると点は上がるけど、そのぶん失敗しやすい。そこが作戦や。`,
       { actions: e ? [{ label: `「${e.name}」を入れる`, fn: () => o.add(e.id) }] : [] });
   }
   function rec() {

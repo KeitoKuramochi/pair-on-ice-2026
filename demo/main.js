@@ -68,7 +68,6 @@ const dbg = { instant: false };   // #hash のデバッグ入口で、演出を�
 
 /* ============================ 画面遷移 ============================ */
 const MODE = { title: 'title', lab: 'title', camera: 'title', reveal: 'select', role: 'select', builder: 'room', watch: 'perform', perform: 'perform', replay: 'perform', kc: 'result', result: 'result' };
-const STEP_OF = { watch: 0, builder: 1, perform: 1, replay: 2, kc: 3, result: 3 };
 let current = 'title';
 function goto(name) {
   current = name;
@@ -80,8 +79,6 @@ function goto(name) {
   if (name !== 'watch') { wPaused = false; }
   $('#btn-voice').hidden = !['watch', 'perform', 'replay', 'builder'].includes(name);
   if (name === 'builder') roomSync();
-  const st = STEP_OF[name]; $('#steps').hidden = st === undefined || name === 'perform' || name === 'watch';
-  if (st !== undefined) $$('#steps span').forEach(x => x.classList.toggle('on', +x.dataset.s === st));
   if (name !== 'watch' && name !== 'perform') speechSynthesis?.cancel?.();
   if (name === 'camera') startCamera(); else if (name !== 'camera') stopCamera();
   if (name !== 'kc' && name !== 'result') S.call('kissAndCry', null, false);
@@ -272,7 +269,7 @@ const sleepSkip = ms => sleep(ms);
 
 function renderStats() {
   const t = save.plays ? `ベスト <b>${fmt(save.bestTotal)}</b>　演技 <b>${save.plays}</b> 回　バッジ <b>${save.badges.length}</b>` : '';
-  $('#title-stats').innerHTML = t; $('#b-stats').innerHTML = save.plays ? `（ベスト ${fmt(save.bestTotal)} / ${save.plays} 回演技）` : '';
+  $('#title-stats').innerHTML = t; $('#b-stats') && ($('#b-stats').innerHTML = save.plays ? `（ベスト ${fmt(save.bestTotal)} / ${save.plays} 回演技）` : '');
 }
 renderStats();
 
@@ -298,172 +295,136 @@ const glyph = t => `<span class="glyph" style="--c:${tmeta(t).color}">${tmeta(t)
 const { FAMILIES, SP_SLOTS, SP_TYPES, spJudge } = D;
 const famById = id => FAMILIES.find(f => f.vars.some(v => v[0] === id));
 const elById = id => ELEMENTS.find(e => e.id === id);
-let slots = Array(PROGRAM_SIZE).fill(null), program = [], filterT = 'all', sortK = 'std', focusSlot = -1;
-const cardSel = {};          // カードごとに選んでいるレベル・回転数（要素 id）
+let slots = Array(PROGRAM_SIZE).fill(null), program = [];
 let ackKey = '';             // コーチの「このまま」を選んだ構成
 
-function restoreSlots() {
-  const ids = (save.lastProgram || []).map(id => id && elById(id) && !isLocked(id) ? id : null).slice(0, PROGRAM_SIZE);
-  slots = Array(PROGRAM_SIZE).fill(null); ids.forEach((id, i) => { slots[i] = id; });
-}
-const usableEls = () => ELEMENTS.filter(e => !isLocked(e.id));
-
-function buildTabs() { /* 種類ごとの見出しで並べるので、絞り込みのタブは使わない */ }
-// 失敗しにくさ（成功率）を 3 段階で
-const level = r => r >= 0.85 ? ['s', '安定'] : r >= 0.72 ? ['m', 'ふつう'] : ['h', '難しい'];
-// カードで今見せる要素: 演技に入っていればそれ、選んだものがあればそれ、なければレベル 3・3 回転（使えなければ使える中でいちばん上）
-function famCur(f) {
-  const inSlot = f.vars.find(v => slots.includes(v[0])); if (inSlot) return elById(inSlot[0]);
-  if (cardSel[f.fam]) return elById(cardSel[f.fam]);
-  const open = f.vars.filter(v => !isLocked(v[0]));
-  const pref = open.find(v => v[2] === '3') || open[open.length - 1] || f.vars[0];
-  return elById(pref[0]);
-}
+// ---- 作戦室: 1) 7 種類の枠ごとに技を選ぶ → 2) 順番を決める ----
+// ショートは 7 種類を 1 つずつ（Rule 620）。枠に種類の名前が付いているので、決まりが形でわかる。
+// ショートで使えない技（SP 外）も選べる。選ぶと、演技の前にコーチが止める
+let bStep = 'pick', openType = null;
+const DIFF = [['やさしい', ['2', '1']], ['ふつう', ['3']], ['攻める', ['4']]];   // レベルの代わりに見せる 3 段
+const ROT = { '2': 'ダブル', '3': 'トリプル' };
+const famVars = f => f.vars.map(v => elById(v[0]));
 const lockOf = id => UNLOCKS.find(u => (u.ids || [u.id]).includes(id));
-function cardEl(f) {
-  const e = famCur(f), lock = isLocked(e.id), u = lockOf(e.id), [lv, lvT] = level(e.rate);
-  const allLock = f.vars.every(v => isLocked(v[0]));
-  const vsel = f.vars.length > 1 ? `<div class="vsel" role="group" aria-label="${f.vlab}"><span>${f.vlab}</span>${f.vars.map(v => `<button type="button" data-v="${v[0]}" class="${v[0] === e.id ? 'on' : ''}${isLocked(v[0]) ? ' lk' : ''}" title="${v[3]}">${v[2]}</button>`).join('')}</div>` : '';
-  const c = mk('div', 'ecard' + (allLock ? ' locked' : '') + (f.sp ? '' : ' nosp'), `<i class="tband" style="--c:${tmeta(e.type).color}"></i>
-    <div class="etop"><span class="ety" style="--c:${tmeta(e.type).color}">${tmeta(e.type).label}</span>${f.sp ? '' : '<span class="spng" title="ショートでは使えない">SP 外</span>'}<span class="eord"></span><button class="q" type="button" title="くわしく見る" aria-label="${e.name}をくわしく見る">?</button></div>
-    <h4>${e.name}</h4>${vsel}
-    ${lock ? `<p class="ecnd">${condText(u)}で使える</p>` : `<div class="ebot"><b class="ept">${e.bv.toFixed(2)}<small>点</small></b><i class="lv lv-${lv}">${lvT}</i><span class="est">体力 ${e.stamina}</span></div>`}`);
-  c.dataset.fam = f.fam; c.dataset.id = e.id; c.tabIndex = 0; c.setAttribute('role', 'button');
-  c.title = lock ? condText(u) : `${e.name}　基礎点 ${e.bv.toFixed(2)}・成功率 ${Math.round(e.rate * 100)}%・体力 ${e.stamina}${f.sp ? '' : '（ショートでは使えない）'}`;
-  c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); EI.open(e); };
-  c.querySelectorAll('.vsel button').forEach(b => b.onclick = ev => { ev.stopPropagation(); pickVariant(f, b.dataset.v); });
-  c.onclick = () => {
-    const cur = famCur(f);
-    const i = slots.findIndex(id => id && famById(id) === f);
-    if (i >= 0) { slots[i] = null; A.play('move'); renderSlots(); CR.onRemove(cur); return; }
-    if (isLocked(cur.id)) { A.play('miss'); toast(`${cur.name} は <b>${condText(lockOf(cur.id))}</b>`, 2400); return; }
-    addEl(cur.id);
-  };
-  if (!allLock) { c.draggable = true; c.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'card:' + famCur(f).id); ev.dataTransfer.effectAllowed = 'copyMove'; }; }
-  c.onkeydown = ev => { if (ev.target !== c) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); c.onclick(); } };
+const typeAt = t => slots.findIndex(id => id && elById(id).type === t);
+// 難しさの選択肢: [{ label, el, locked }]
+function choices(f) {
+  if (f.vars.length < 2) return [];
+  if (f.vlab === 'レベル') return DIFF.map(([label, lv]) => { const vs = lv.map(n => f.vars.find(v => v[2] === n)).filter(Boolean); const open = vs.find(v => !isLocked(v[0])); const v = open || vs[0]; return v && { label, el: elById(v[0]), locked: !open, lv }; }).filter(Boolean);
+  return f.vars.map(v => ({ label: ROT[v[2]] || v[2], el: elById(v[0]), locked: isLocked(v[0]), lv: [v[2]] }));
+}
+const diffLabel = e => { const f = famById(e.id), c = choices(f).find(x => x.lv.includes(famVar(e)[2])); return c ? c.label : ''; };
+const famVar = e => famById(e.id).vars.find(v => v[0] === e.id);
+function restoreSlots() {
+  // 前回の構成。種類ごとに 1 つだけ残す
+  const seen = new Set();
+  slots = Array(PROGRAM_SIZE).fill(null);
+  (save.lastProgram || []).slice(0, PROGRAM_SIZE).forEach((id, i) => { const e = id && elById(id); if (!e || isLocked(id) || seen.has(e.type)) return; seen.add(e.type); slots[i] = id; });
+}
+function setPick(id) {
+  const e = elById(id); if (!e) return;
+  if (isLocked(id)) { A.play('miss'); toast(`${e.name} は <b>${condText(lockOf(id))}</b>`, 2400); return; }
+  const j = typeAt(e.type), old = j >= 0 ? elById(slots[j]) : null;
+  if (old && old.id === id) return;
+  if (j >= 0) slots[j] = id; else { const i = slots.indexOf(null); if (i < 0) return; slots[i] = id; }
+  A.play('click');
+  // 選んだら、まだ空いている次の種類を開く（難しさを変えただけなら開いたまま）
+  if (!old || famById(old.id) !== famById(id)) { const nx = SP_TYPES.find(t => typeAt(t) < 0); openType = nx || null; }
+  renderBuilder();
+  CR.onAdd(e, old ? { replaced: old } : undefined);
+}
+function optCard(f) {
+  const cur = slots.map(elById).find(x => x && famById(x.id) === f);
+  const ch = choices(f), allLock = famVars(f).every(e => isLocked(e.id));
+  const base = cur || (ch.find(c => !c.locked && c.label === 'ふつう') || ch.find(c => !c.locked) || {}).el || famVars(f).find(e => !isLocked(e.id)) || famVars(f)[0];
+  const c = mk('div', 'opt' + (cur ? ' on' : '') + (allLock ? ' locked' : '') + (f.sp ? '' : ' nosp'),
+    `<div class="otop"><b>${f.label}</b>${f.sp ? '' : '<span class="spng" title="ショートでは使えない">SP 外</span>'}<button class="q" type="button" aria-label="${f.label}をくわしく見る">?</button></div>
+     ${allLock ? `<p class="ecnd">${condText(lockOf(famVars(f)[0].id))}で使える</p>`
+      : ch.length ? `<div class="dsel">${ch.map(x => `<button type="button" data-id="${x.el.id}" class="${cur && cur.id === x.el.id ? 'on' : ''}${x.locked ? ' lk' : ''}" title="${x.locked ? condText(lockOf(x.el.id)) + 'で使える' : x.el.name}">${x.label}</button>`).join('')}</div>`
+      : `<p class="odesc">${f.desc}</p>`}`);
+  c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); EI.open(cur || base); };
+  c.querySelectorAll('.dsel button').forEach(b => b.onclick = ev => { ev.stopPropagation(); setPick(b.dataset.id); });
+  c.onclick = () => { if (allLock) { A.play('miss'); toast(`${f.label} は <b>${condText(lockOf(famVars(f)[0].id))}</b>`, 2400); return; } setPick(base.id); };
+  c.tabIndex = 0; c.setAttribute('role', 'button');
+  c.onkeydown = ev => { if (ev.target === c && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); c.onclick(); } };
   return c;
 }
-function pickVariant(f, id) {
-  const e = elById(id); cardSel[f.fam] = id; A.play('click');
-  const i = slots.findIndex(x => x && famById(x) === f);
-  if (isLocked(id)) { toast(`${e.name} は <b>${condText(lockOf(id))}</b>`, 2400); if (i < 0) buildCards(); return; }
-  if (i >= 0 && slots[i] !== id) { const old = elById(slots[i]); slots[i] = id; renderSlots(); buildCards(); CR.onAdd(e, { replaced: old }); return; }
-  buildCards();
-}
-// 技は種類ごとの見出しの下に並べる（ショートの 7 種類の順）。ショートで使えない技は各種類の最後に
-function buildCards() {
-  const wrap = $('#cards'), top = wrap.scrollTop; wrap.innerHTML = '';
+function renderPick() {
+  const box = $('#tp-list'); box.innerHTML = '';
+  const jd = spJudge(slots.filter(Boolean).map(elById));
   SP_SLOTS.forEach(s => {
-    const fs = FAMILIES.filter(f => f.type === s.type).sort((a, b) => (b.sp - a.sp));
-    if (!fs.length) return;
-    const g = mk('section', 'cgrp', `<h3 class="cgh" style="--c:${tmeta(s.type).color}">${tmeta(s.type).label}<small>ショートでは ${s.rule}</small><i class="cgok"></i></h3>`);
-    g.dataset.type = s.type;
-    const grid = mk('div', 'cgrid'); fs.forEach(f => grid.append(cardEl(f))); g.append(grid); wrap.append(g);
+    const t = s.type, i = typeAt(t), e = i >= 0 ? elById(slots[i]) : null, ng = e && !famById(e.id).sp, open = openType === t;
+    const row = mk('div', 'tp' + (e ? ' full' : '') + (ng ? ' bad' : '') + (open ? ' open' : ''));
+    row.style.setProperty('--c', tmeta(t).color);
+    const head = mk('button', 'tph', `<span class="tpn">${tmeta(t).label}</span>
+      ${e ? `<span class="tpe">${e.name.replace(/（.*$/, '')}${diffLabel(e) ? `<small>${diffLabel(e)}</small>` : ''}${ng ? '<span class="spng">SP 外</span>' : ''}</span>` : '<span class="tpe empty">＋ 選ぶ</span>'}
+      <i class="tpa">${open ? '閉じる' : e ? '変える' : ''}</i>`);
+    head.type = 'button';
+    head.onclick = () => { A.play('click'); openType = open ? null : t; renderPick(); };
+    row.append(head);
+    if (open) {
+      row.append(mk('p', 'tpr', `ショートでは ${s.rule}`));
+      const g = mk('div', 'opts');
+      FAMILIES.filter(f => f.type === t).sort((a, b) => b.sp - a.sp).forEach(f => g.append(optCard(f)));
+      row.append(g);
+    }
+    box.append(row);
   });
-  wrap.scrollTop = top;
-  markUsed();
+  void jd;
 }
-function markUsed() {
-  $$('.ecard').forEach(c => { const i = slots.findIndex(id => id && famById(id)?.fam === c.dataset.fam); c.classList.toggle('used', i >= 0); const o = c.querySelector('.eord'); if (o) o.textContent = i >= 0 ? `${i + 1} 番目` : ''; });
-  const have = new Set(slots.filter(Boolean).map(id => elById(id).type));
-  $$('.cgrp').forEach(g => { const ok = g.querySelector('.cgok'); if (ok) ok.textContent = have.has(g.dataset.type) ? '選んだ' : ''; });
-}
-$('#sort').onchange = e => { sortK = e.target.value; A.play('click'); buildCards(); };
-
-function addEl(id) {
-  if (isLocked(id)) return;
-  if (slots.includes(id)) { return; }
-  const f = famById(id), j = slots.findIndex(x => x && famById(x) === f);
-  if (j >= 0) { const old = elById(slots[j]); slots[j] = id; A.play('click'); renderSlots(); buildCards(); CR.onAdd(elById(id), { replaced: old }); return; }
-  let i = slots.indexOf(null);
-  if (i < 0) {
-    // 7 つそろっているときは、同じ種類の技と入れ替える
-    i = slots.findIndex(x => x && elById(x).type === elById(id).type);
-    if (i < 0) { A.play('miss'); toast('7 つそろっています。どれかを外してね', 1800); return; }
-    const old = elById(slots[i]); slots[i] = id; A.play('click'); renderSlots(); buildCards(); CR.onAdd(elById(id), { replaced: old }); return;
-  }
-  slots[i] = id; A.play('click'); renderSlots(); CR.onAdd(elById(id));
-}
-function moveSlot(i, j) { if (j < 0 || j >= slots.length) return; [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); focusSlot = j; renderSlots(); }
-function renderSlots() {
-  const box = $('#slots'); box.innerHTML = '';
-  const filled = slots.filter(Boolean), jd = spJudge(filled); let k = 0;
+function renderOrder() {
+  const box = $('#od-list'); box.innerHTML = '';
   slots.forEach((id, i) => {
-    const e = id ? elById(id) : null, st = e ? jd.items[k++] : null, bad = st && st.status !== 'ok';
-    const s = mk('div', 'slot' + (e ? ' full' : '') + (bad ? ' bad' : ''), e
-      ? `<span class="no">${i + 1}<small>${tmeta(e.type).label}</small></span><span class="x" aria-hidden="true">×</span><span class="nm">${e.name}</span><span class="sb">${bad ? '<em>点にならない</em>' : e.bv.toFixed(2)}</span>
-         <span class="mv"><button type="button" class="ml" aria-label="前へ" ${i === 0 ? 'disabled' : ''}>‹</button><button type="button" class="mr" aria-label="後ろへ" ${i === slots.length - 1 ? 'disabled' : ''}>›</button></span>`
-      : `<span class="no">${i + 1}</span><span class="empty">＋</span>`);
-    if (e) s.style.setProperty('--c', tmeta(e.type).color);
-    if (bad) s.title = st.reason;
-    s.tabIndex = 0; s.setAttribute('role', 'listitem'); s.setAttribute('aria-label', e ? `${i + 1}番 ${e.name}${bad ? '（点にならない）' : ''}。Enterで外す。Shift+矢印で順番を変える` : `${i + 1}番 空き`);
-    const remove = () => { if (slots[i]) { const old = elById(slots[i]); slots[i] = null; A.play('move'); focusSlot = i; renderSlots(); CR.onRemove(old); } };
-    s.onclick = ev => { if (ev.target.closest('.mv')) return; remove(); };
-    if (e) { s.querySelector('.ml').onclick = ev => { ev.stopPropagation(); moveSlot(i, i - 1); }; s.querySelector('.mr').onclick = ev => { ev.stopPropagation(); moveSlot(i, i + 1); }; }
-    s.onkeydown = ev => {
-      if (ev.target !== s) return;
-      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
-        ev.preventDefault(); const j = i + (ev.key === 'ArrowLeft' ? -1 : 1); if (j < 0 || j >= slots.length) return;
-        if (ev.shiftKey) { moveSlot(i, j); return; }
-        focusSlot = j; renderSlots();
-      }
-    };
-    s.ondragover = ev => { ev.preventDefault(); s.classList.add('over'); };
-    s.ondragleave = () => s.classList.remove('over');
-    s.ondrop = ev => {
-      ev.preventDefault(); s.classList.remove('over');
-      const [kind, v] = (ev.dataTransfer.getData('text/plain') || '').split(':');
-      if (kind === 'card') {
-        if (isLocked(v)) return;
-        const f = famById(v), j = slots.findIndex(x => x && famById(x) === f);
-        if (j >= 0 && j !== i) { slots[j] = slots[i]; }
-        const fresh = j < 0; slots[i] = v; A.play('move'); renderSlots(); buildCards(); if (fresh) CR.onAdd(elById(v)); return;
-      }
-      else if (kind === 'slot') { const j = +v; [slots[i], slots[j]] = [slots[j], slots[i]]; }
-      A.play('move'); renderSlots();
-    };
-    if (e) { s.draggable = true; s.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'slot:' + i); }; }
-    box.append(s);
+    const e = elById(id), ng = !famById(id).sp;
+    const r = mk('div', 'od' + (ng ? ' bad' : ''), `<span class="odn">${i + 1}</span><span class="odt">${tmeta(e.type).label}</span><span class="ode">${e.name.replace(/（.*$/, '')}${diffLabel(e) ? `<small>${diffLabel(e)}</small>` : ''}${ng ? '<span class="spng">SP 外</span>' : ''}</span>
+      <span class="odm"><button type="button" aria-label="前へ" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" aria-label="後ろへ" ${i === slots.length - 1 ? 'disabled' : ''}>↓</button></span>`);
+    r.style.setProperty('--c', tmeta(e.type).color);
+    const [up, dn] = r.querySelectorAll('.odm button');
+    up.onclick = () => moveSlot(i, i - 1); dn.onclick = () => moveSlot(i, i + 1);
+    box.append(r);
   });
-  // ショートの 7 種類のチェック
-  const have = {}; k = 0; slots.forEach(id => { if (!id) return; const e = elById(id), st = jd.items[k++]; if (!have[e.type]) have[e.type] = st.status; });
-  $('#sp-check').innerHTML = `<b>ショートの 7 種類</b>` + SP_TYPES.map(t => { const s = have[t]; return `<span class="spc ${s === 'ok' ? 'ok' : s ? 'ng' : ''}" style="--c:${tmeta(t).color}">${tmeta(t).label}</span>`; }).join('') +
-    `<small>${jd.items.some(x => x.status !== 'ok') ? '点にならない技がある' : jd.missing.length ? `あと ${jd.missing.length} 種類` : 'そろった'}</small>`;
-  if (focusSlot >= 0 && current === 'builder') { box.children[focusSlot]?.focus({ preventScroll: true }); }
-  focusSlot = -1;
-  markUsed(); updateForecast();
+  const ev = CR.evaluate(slots.map(elById));
+  $('#b-est').innerHTML = `技の点（技術点）の目安：だいたい <b>${Math.round(ev.exp)}</b> 点` + (ev.rawLeft < 15 ? '<small>後半は体力が足りなくなりそう。重い技を前に置こう</small>' : '<small>順番は自由。疲れる前に難しい技を置くのが定石</small>');
+}
+function moveSlot(i, j) { if (j < 0 || j >= slots.length) return; [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); renderBuilder(); }
+function renderBuilder() {
+  const n = slots.filter(Boolean).length, all = n >= PROGRAM_SIZE;
+  if (!all) bStep = 'pick';
+  const pick = bStep === 'pick';
+  $('#tp-list').hidden = !pick; $('#od-list').hidden = pick; $('#b-est').hidden = pick; $('#btn-back-pick').hidden = pick;
+  $('#b-title').innerHTML = pick ? 'あなたのショート <small>7 種類から 1 つずつ選ぶ</small>' : '演技の順番 <small>↑↓ で入れ替え</small>';
+  $('#btn-auto-order').hidden = pick;
+  const nb = $('#btn-next');
+  if (pick) { nb.disabled = !all; nb.textContent = all ? '順番を決める →' : `あと ${PROGRAM_SIZE - n} 種類`; renderPick(); }
+  else { nb.disabled = false; nb.textContent = '演技スタート'; renderOrder(); }
   save.lastProgram = slots.slice(); persist();
 }
-function updateForecast() {
-  const els = slots.map(id => id && elById(id)).filter(Boolean);
-  const ev = CR.evaluate(els), bv = ev.bv, exp = ev.exp, used = els.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
-  $('#fc-bv').textContent = fmt(bv); $('#fc-exp').textContent = fmt(exp); $('#fc-sta').textContent = Math.max(0, left);
-  const rk = $('#fc-risk'), lvl = left < 15 ? 'high' : left < 35 ? 'mid' : 'low';
-  rk.className = 'risk ' + lvl; rk.textContent = els.length ? { low: '安定', mid: '注意', high: '危険' }[lvl] : '--';
-  const bar = $('#fc-bar'); bar.innerHTML = ''; let run = 100;
-  els.forEach(e => { const before = run; run -= e.stamina; const l = run < 15 ? 'high' : run < 35 ? 'mid' : 'low'; const i = mk('i', l); i.style.width = Math.max(0, Math.min(e.stamina, before)) + '%'; i.title = e.name; bar.append(i); });
-  $('#need').textContent = Math.max(0, PROGRAM_SIZE - els.length);
-  $('#btn-perform').disabled = els.length < PROGRAM_SIZE;
-  $('#btn-perform').textContent = els.length < PROGRAM_SIZE ? `あと ${PROGRAM_SIZE - els.length} つ選んだら 演技スタート` : '演技スタート';
+// 古い呼び名（コーチからの呼び出し）
+const renderSlots = renderBuilder, buildCards = () => {};
+function addEl(id) { setPick(id); }
+// おすすめの順番: 失敗しやすい技（体力を使う技）を前に
+function autoOrder() {
+  slots = slots.slice().sort((a, b) => { const x = elById(a), y = elById(b); return (x.rate - y.rate) || (y.stamina - x.stamina); });
+  A.play('move'); renderBuilder();
+  CR.say('難しい技を前に寄せたで。体力があるうちに大きい技、最後は軽い技で締める並びや。', { voice: true });
 }
-// おまかせ: ショートの決まりどおり（7 種類を 1 つずつ）、期待得点が高くなる構成
 function autoFill(quiet = false) {
   const best = CR.build(ev => ev.exp - Math.max(0, 20 - ev.rawLeft) * 0.6);
   slots = best.map(e => e.id); while (slots.length < PROGRAM_SIZE) slots.push(null);
-  A.play('move'); renderSlots(); buildCards();
-  if (!quiet) CR.say('おまかせで並べたで。ショートの 7 種類を 1 つずつ、期待得点が高くなるように選んで、難しい技を前にしてある。', { actions: [{ label: 'この構成どう？', fn: CR.check }] });
+  openType = null; A.play('move'); renderBuilder();
+  if (!quiet) CR.say('おまかせで選んだで。7 種類を 1 つずつ、点が伸びるように選んである。よければ「順番を決める」へ。');
 }
-$('#btn-auto').onclick = () => autoFill();
-$('#btn-clear').onclick = () => { if (!slots.some(Boolean)) return; if (!confirm('えらんだ技をすべて外しますか？')) return; slots = Array(PROGRAM_SIZE).fill(null); A.play('click'); renderSlots(); buildCards(); };
 const goPerform = () => { program = slots.map(elById); startPerformance(); };
-$('#btn-perform').onclick = () => {
+$('#btn-next').onclick = () => {
   A.play('click');
+  if (bStep === 'pick') { if (slots.every(Boolean)) { bStep = 'order'; openType = null; renderBuilder(); } return; }
   // ショートの決まりに合わない構成なら、コーチが止める（「このまま滑る」を選んだ構成はそのまま）
   if (ackKey === slots.join() || CR.beforeStart(goPerform)) goPerform();
 };
+$('#btn-back-pick').onclick = () => { A.play('click'); bStep = 'pick'; renderBuilder(); };
+$('#btn-auto-order').onclick = () => autoOrder();
 $('#btn-b-watch').onclick = () => { A.play('click'); startWatch(); };
-function openBuilder() { restoreSlots(); buildTabs(); buildCards(); renderSlots(); renderStats(); renderNoteChip(); goto('builder'); setTimeout(() => CR.open(), 450); }
+function openBuilder() { restoreSlots(); bStep = 'pick'; openType = SP_TYPES.find(t => typeAt(t) < 0) || null; renderBuilder(); renderStats(); renderNoteChip(); goto('builder'); setTimeout(() => CR.open(), 450); }
 
 /* ---- 作戦室のコーチ ---- */
 const stamFactor = st => { st = Math.min(100, Math.max(0, st)); return st >= 40 ? 1 - (100 - st) * 0.0005 : 0.97 * Math.pow(st / 40, 1.5); };   // game.js の staminaFactor と同じ
