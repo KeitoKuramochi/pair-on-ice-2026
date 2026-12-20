@@ -165,6 +165,7 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   curlFingers(bones);
   if (!opt.noPhoto || opt.anime) setupPhotoFace(sk, model);
   if (opt.anime && sk.paintFace) sk.paintFace(drawAnimeFace, opt.anime);
+  setupFaceAnim(sk, model);
 
   sk.syncBody = function () {
     if (sk.tail) sk.tail.group.visible = false;
@@ -186,8 +187,41 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
     model.getWorldPosition(_v2).add(_p);
     model.position.copy(model.parent.worldToLocal(_v2));
     model.updateMatrixWorld(true);
+    if (sk.faceTick) sk.faceTick();
   };
   return sk.body;
+}
+
+// ---- 表情: まばたき・話すときの口・ときどきの笑顔と眉 ----
+// モデルに表情のシェイプキー（blinkL/blinkR/mouthOpen/smile/browUp）があるときだけ動かす。
+// まつげの板はまぶたに付いてこないので隠す（目の線は肌に描いてある）
+function setupFaceAnim(sk, model) {
+  let body = null;
+  model.traverse((o) => { if (o.isMesh && o.morphTargetDictionary && 'blinkL' in o.morphTargetDictionary) body = o; });
+  if (!body) return;
+  model.traverse((o) => { if (o.isMesh && /eyelash/i.test(o.material?.name || '')) o.visible = false; });
+  const D = body.morphTargetDictionary, W = body.morphTargetInfluences;
+  const set = (k, v) => { if (k in D) W[D[k]] = v; };
+  let t0 = performance.now() / 1000, nextBlink = t0 + 2, blinkT = -1, mouth = 0, smile = 0.25, nextSmile = t0 + 4;
+  sk.faceTick = function () {
+    const t = performance.now() / 1000, dt = Math.min(0.1, t - t0); t0 = t;
+    // まばたき: 2〜5 秒ごと、0.16 秒で閉じて開く。ときどき 2 回続ける
+    if (t >= nextBlink) { blinkT = t; nextBlink = t + 2 + Math.random() * 3; if (Math.random() < 0.15) nextBlink = t + 0.35; }
+    const b = blinkT >= 0 ? Math.max(0, 1 - Math.abs((t - blinkT) / 0.08 - 1)) : 0;
+    set('blinkL', b); set('blinkR', b);
+    // 口: 話している間は音節くらいの速さで開け閉め
+    const talking = (sk.talking || 0) > 0;
+    const goal = talking ? 0.18 + 0.32 * Math.max(0, Math.sin(t * 11.3) * 0.6 + Math.sin(t * 7.1) * 0.4) : 0;
+    mouth += (goal - mouth) * Math.min(1, dt * 18);
+    set('mouthOpen', mouth);
+    // 笑顔: 基本は軽く口角を上げ、ときどき少し強くする。話すときは眉も少し動く
+    if (t >= nextSmile) nextSmile = t + 3 + Math.random() * 4;
+    const sGoal = 0.3 + (nextSmile - t > 2.2 ? 0.25 : 0) + (talking ? 0.1 : 0);
+    smile += (sGoal - smile) * Math.min(1, dt * 3);
+    set('smile', smile);
+    const brow = talking ? 0.15 + 0.2 * Math.max(0, Math.sin(t * 2.3)) : 0.05;
+    set('browUp', brow); set('browUpR', brow);
+  };
 }
 
 // ---- 顔写真を肌のテクスチャに描き込む ----

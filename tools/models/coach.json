@@ -139,5 +139,13 @@
   "subdiv_levels": 0
  },
  "face": true,
- "smooth_cloth_weights": 4
+ "smooth_cloth_weights": 4,
+ "expressions": {
+  "blinkL": "eye-left-closure",
+  "blinkR": "eye-right-closure",
+  "mouthOpen": "mouth-open",
+  "smile": "mouth-corner-puller",
+  "browUp": "eyebrows-left-up",
+  "browUpR": "eyebrows-right-up"
+ }
 }

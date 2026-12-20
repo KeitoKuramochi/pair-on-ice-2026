@@ -12,6 +12,33 @@ basemesh = HumanService.deserialize_from_dict(info, settings)
 objs = [o for o in bpy.data.objects]
 rig0 = next(o for o in objs if o.type == 'ARMATURE')
 _ev = basemesh.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); TOPZ = max((basemesh.matrix_world @ v.co).z for v in _ev.vertices); print("HEIGHT_M", round(TOPZ, 3))
+# ---- 表情（まばたき・口）をシェイプキーとして残す ----
+# 体の形の target は基本形に焼き込み、表情の target だけを新しいシェイプキーとして読み込む。
+# 体の下の隠す頂点（MASK）は、シェイプキーを保ったまま編集モードで消す。
+EXPR = cfg.get("expressions")
+if EXPR:
+    import os
+    from bl_ext.blender_org.mpfb.services.targetservice import TargetService
+    body = basemesh
+    bpy.context.view_layer.objects.active = body
+    for o in bpy.context.selected_objects: o.select_set(False)
+    body.select_set(True)
+    if body.data.shape_keys: bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+    body.shape_key_add(name="Basis", from_mix=False)
+    tdir = os.path.join(os.path.dirname(TargetService.target_full_path("l-eye-scale-incr")), "..", "expression", "units", cfg.get("expr_race", "asian"))
+    for key, fname in EXPR.items():
+        TargetService.load_target(body, os.path.join(tdir, fname + ".target.gz"), weight=0.0, name=key)
+    # MASK の頂点グループを消す
+    import bmesh
+    for md in list(body.modifiers):
+        if md.type == 'MASK' and md.vertex_group in body.vertex_groups:
+            gi = body.vertex_groups[md.vertex_group].index
+            bm = bmesh.new(); bm.from_mesh(body.data)
+            dl = bm.verts.layers.deform.active
+            kill = [v for v in bm.verts if dl and ((gi in v[dl]) == bool(md.invert_vertex_group))]
+            bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(body.data); bm.free()
+            body.modifiers.remove(md)
+    print("SHAPEKEYS", [k.name for k in body.data.shape_keys.key_blocks])
 # ---- 衣装の塗り分け（部位ごとにマテリアルを分ける）----
 reg = cfg.get("regions")
 if reg:
@@ -114,5 +141,5 @@ if cfg.get("face"):
     cam.data.ortho_scale = 0.34; cam.location = (0, -3, hz); cam.rotation_euler = (math.radians(90), 0, 0)
     sc.render.filepath = out_png.replace(".png", "_face.png"); bpy.ops.render.render(write_still=True)
 bpy.ops.object.select_all(action='DESELECT')
-bpy.ops.export_scene.gltf(filepath=out_glb, export_format='GLB', export_apply=True, export_animations=False, export_image_format='WEBP', export_morph=False)
+bpy.ops.export_scene.gltf(filepath=out_glb, export_format='GLB', export_apply=True, export_animations=False, export_image_format='WEBP', export_morph=bool(EXPR))
 print("DONE")
