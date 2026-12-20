@@ -9,7 +9,7 @@ import { NK, mixPose, createSkater } from './scene/rig.js';
 import { createWorld, RR } from './scene/world.js';
 import { createRoom } from './scene/room.js';
 import { createLessonRink } from './scene/lessonrink.js';
-import { loadBodies, attachBody, AI_COACH } from './scene/body.js';
+import { loadBodies, attachBody, AI_COACH, AI_SKATERS } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
 import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose, bowPose } from './scene/choreo.js';
 import { createPlush } from './scene/plush.js';
@@ -92,7 +92,7 @@ export function createScene(canvas) {
   const COACH_SHIRT = { room: 0xb4cfec, lesson: 0x4f7fb8 };
   function setCoachShirt() { const c = mode === 'lesson' ? COACH_SHIRT.lesson : COACH_SHIRT.room; for (const m of co.shirt) m.color.setHex(c); }
   const bodiesReady = useBody ? loadBodies().then((t) => {
-    for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
+    for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene, AI_SKATERS ? { hideFeet: true, keepMaterials: true, noPhoto: true } : undefined); attachBody(pairs[k].woman, t.woman, scene); }
     if (t.coach && attachBody(coach, t.coach, scene, AI_COACH ? { hideFeet: true, keepMaterials: true, noPhoto: true } : { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0xd6d6de, anime: { smooth: 0.3, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 5, lw: 2.2, ey: -1 } }, recolor: { casualsuit: { color: COACH_SHIRT.room, map: false, rough: 0.75, normal: 0.6 }, short02: { color: 0x3a3a3a } } })) {
       co.ready = true;
       if (AI_COACH) aiFace = addAIFace(coach.root);

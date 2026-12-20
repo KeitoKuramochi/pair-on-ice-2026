@@ -11,7 +11,8 @@ import { DIMS as D, makeFaceCanvas } from './rig.js';
 // ?coach=_cmp/3_hunyuan のように models/ の中のファイル名でも試せる（名前に mpfb を含むものは MakeHuman 用の設定）
 const CQ = typeof location !== 'undefined' ? (location.search.match(/[?&]coach=([\w/]+)/) || [])[1] : null;
 export const AI_COACH = !CQ || !/mpfb/.test(CQ);
-const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: !CQ || CQ === 'ai' ? './models/coach.glb' : CQ === 'mpfb' ? './models/coach_mpfb.glb' : `./models/${CQ}.glb` };
+export const AI_SKATERS = typeof location !== 'undefined' && /[?&]skaters=ai/.test(location.search);   // Tripo の選手（試験中）
+const URLS = { man: AI_SKATERS ? './models/skater_m.glb' : './models/man.glb', woman: './models/woman.glb', coach: !CQ || CQ === 'ai' ? './models/coach.glb' : CQ === 'mpfb' ? './models/coach_mpfb.glb' : `./models/${CQ}.glb` };
 let _loading = null;
 export function loadBodies() {
   if (_loading) return _loading;
