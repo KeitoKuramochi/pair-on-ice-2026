@@ -17,3 +17,5 @@ maze/
 node_modules/
 .DS_Store
 __pycache__/
+model/weights/
+model/.venv/

@@ -12,9 +12,11 @@
 
 **いま遊べるもの**：`git pull` して `cd demo && python3 -m http.server 8770` → http://localhost:8770/ 。サーバーも API キーもいらない。
 
-- 演技中の**実況**と、見直し画面の**コーチ（関西弁）**は、学習したモデル A の答え。Mac で前もって全部の組み合わせ（16 技 × 結果 4 種 × 何番目／タイミング）を答えさせ、[demo/model_A_lines.json](demo/model_A_lines.json) に入れてある
-- コーチの答えにある点数の文は外した（A はよく数字を間違えるため。点数は画面にルールで出る）。出典番号や「本物の大会では…」の数字も外した
-- 点数の計算・質問タイム・構成点はルールのまま
+- 演技中の**実況**と、見直し画面の**コーチ（関西弁）**は、学習したモデル A の答え。前もって全部の組み合わせ（16 技 × 結果 4 種 × 何番目／タイミング）を A に答えさせ、[demo/model_A_lines.json](demo/model_A_lines.json) に入れてある
+- **ゲームの裏で A をその場で動かす**こともできる（質問タイムに A が答える・コーチをその場で生成）。準備は [model/README.md](model/README.md)（Python と 8GB ほどのダウンロードが要る。準備のあとは `bash model/start.sh`）
+- A の重み（LoRA）は GitHub の Release [model-A](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/model-A) にある
+- コーチの答えにある点数の文は外した（A はよく数字を間違えるため。点数は画面にルールで出る）
+- 点数の計算・構成点はルールのまま
 
 **学習の状況**（まとめ：[docs/学習の結果.md](docs/学習の結果.md)）：A・B とも完了。**小さい A（4B・データそのまま）の方が、大きい B（31B・データを増やした）より学習の効果が大きかった。ゲームは A を使う。**
 
@@ -50,7 +52,8 @@ A の学習前 → 後（156 問、[eval/結果.md](eval/結果.md)）
 | 学習の結果（A と B） | [docs/学習の結果.md](docs/学習の結果.md) |
 | 経緯と設計（AI もまずここ） | [docs/経緯と設計.md](docs/経緯と設計.md)、[AGENTS.md](AGENTS.md) |
 | ゲーム本体 | [demo/](demo/)（`index.html` から） |
-| 学習した A の評価・ゲーム用の答えの作り方 | [eval/](eval/結果.md)（重みはリポジトリに入れていない） |
+| 学習した A の評価・ゲーム用の答えの作り方 | [eval/](eval/結果.md) |
+| 学習した A を自分の PC で動かす | [model/README.md](model/README.md)（重みは Release [model-A](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/model-A)） |
 | **学習データ（決定版 v4）** | [dataset_v4/決定版.md](dataset_v4/決定版.md)、[train.csv](dataset_v4/train.csv)（5,871 行）、[eval.csv](dataset_v4/eval.csv)（156 問） |
 | れのあの提案・調査 | [docs/](docs/)（`提案_れのあ*.md`、`データ収集_れのあ_1218.md`、`構成点と過去ルール_れのあ_1218.md`） |
 | スケートの知識 260 件（出典つき） | [research/knowledge.md](research/knowledge.md) |
@@ -66,6 +69,7 @@ cd demo && python3 -m http.server 8770    # http://localhost:8770/
 node demo/test_game.mjs                    # テスト
 node demo/lab/test_lab.mjs
 node dataset_v4/make_v4.mjs                # 学習データを作り直す（CSV は手で直さない）
+bash model/start.sh                        # 学習した A をその場で動かして遊ぶ（準備は model/README.md）
 ```
 
 - 画質を最高にするときは `?hq`、3D なしは `?nogl`。

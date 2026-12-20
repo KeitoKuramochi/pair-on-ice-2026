@@ -51,8 +51,11 @@ function ruleAnswer(q, c = {}) {
 }
 
 export async function askQuestion(question, context) {
-  const j = await api('/api/ask', { question: String(question).slice(0, 400), context: contextText(context) }, { timeout: TIMEOUT_MS.ask });
-  if (j && j.text) { status.ask = 'adaption'; return j.text; }
+  let q = String(question).slice(0, 400);
+  // A は質問の文だけを見るので、「この技」は技の名前に置きかえる
+  if (context?.el) q = q.replace(/(この|いまの|今の)(技|ジャンプ|リフト|要素)/g, context.el.name);
+  const j = await api('/api/ask', { question: q, context: contextText(context) }, { timeout: runtime.local ? 60000 : TIMEOUT_MS.ask });
+  if (j && j.text) { status.ask = j.source === 'local' ? 'modelA' : 'adaption'; return j.text; }
   status.ask = 'rule';
   return ruleAnswer(question, context);
 }
@@ -112,6 +115,27 @@ function programEls(program) {
 export let modelA = null;
 export const modelAReady = fetch(new URL('./model_A_lines.json', import.meta.url))
   .then((r) => (r.ok ? r.json() : null)).then((j) => { modelA = j; return j; }).catch(() => null);
+
+// この PC で学習した A が動いているか（python model/serve.py ＋ node server.mjs）。動いていれば質問とコーチをその場で A に聞く
+export const runtime = { local: false, device: null };
+export const runtimeReady = api('/api/status', {}, { timeout: 2500 }).then((j) => {
+  if (j && j.local) { runtime.local = true; runtime.device = j.device; }
+  return runtime;
+});
+
+// 学習データ（dataset_v4）と同じ形のコーチの問い
+const KIND_COACH = { perfect: '成功（加点大）', good: '成功', wobble: '乱れ', fall: '転倒' };
+export function coachPrompt(el, result, grade = 'good') {
+  const st = Math.round(Math.min(100, (result.staminaAfter ?? 100) + el.stamina * (result.fall ? 1.3 : 1)));
+  const goe = Math.round(result.goe ?? 0);
+  return `【コーチ】リプレイ／要素: ${el.id}（${el.name}）／結果: ${KIND_COACH[G.liveKind(result)]}／出来栄え: ${goe >= 0 ? '+' : ''}${goe}／タイミング: ${G.GRADE_JA[grade] || G.GRADE_JA.good}／スタミナ: ${st}`;
+}
+// その場で A に聞くコーチ（この PC で動いているときだけ）。だめなら null
+export async function coachLive(el, result, grade = 'good') {
+  if (!runtime.local) return null;
+  const j = await api('/api/coach', { prompt: coachPrompt(el, result, grade) }, { timeout: 60000 });
+  return j && j.text && j.text.length >= 8 ? j.text : null;
+}
 
 // 見直しの画面に出すコーチのひとこと（学習した A）。なければ null
 export function coachLine(el, result, grade = 'good') {

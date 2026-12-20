@@ -8,7 +8,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 live, coach, dropped = {}, {}, 0
 for l in open(os.path.join(here, "out_game.jsonl"), encoding="utf-8"):
     r = json.loads(l); k = r["key"]; t = r["out"].strip()
-    t = re.sub(r"\s*\[K\d*[^\]\n]*\]?", "", t)              # 学習データの出典番号 [K076] は画面に出さない
+    t = re.sub(r"\s*\[[A-Z]\d*[^\]\n]*\]?", "", t)              # 学習データの出典番号 [K076]・[T231] は画面に出さない
     t = re.sub(r"\s*ちなみに[^\n]*", "", t).strip()           # 「本物の大会では…」の数字は確かめられないので出さない
     if k[0] == "live":
         t = t.split("\n")[0].strip()
