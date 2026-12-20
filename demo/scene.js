@@ -13,6 +13,7 @@ import { loadBodies, attachBody, AI_COACH } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
 import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose, bowPose } from './scene/choreo.js';
 import { createPlush } from './scene/plush.js';
+import { addAIFace } from './scene/aiface.js';
 
 // ---- ループ状の滑走路 ----
 function makeLoop(L0 = 11, r0 = 6.5) {
@@ -50,7 +51,7 @@ export function createScene(canvas) {
   const arenaLights = scene.children.filter((o) => o.isLight);
   const arenaBg = scene.background, arenaFog = scene.fog;
   function showRoom(on) {
-    if (world.snow) world.snow.visible = !on;   // 会場の雪は作戦室には降らせない（コーチの髪の前でちらつく）
+    world.group.visible = !on;   // 作戦室では会場（雪・電飾・観客のライト）を描かない。コーチの髪の前で白い粒がちらつくため
     room.group.visible = on; world.group.visible = !on;
     arenaLights.forEach((l) => { l.visible = !on; });
     scene.background = on ? new THREE.Color(0xd9dde6) : arenaBg; scene.fog = on ? null : arenaFog;
@@ -94,6 +95,7 @@ export function createScene(canvas) {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
     if (t.coach && attachBody(coach, t.coach, scene, AI_COACH ? { hideFeet: true, keepMaterials: true, noPhoto: true } : { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0xd6d6de, anime: { smooth: 0.3, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 5, lw: 2.2, ey: -1 } }, recolor: { casualsuit: { color: COACH_SHIRT.room, map: false, rough: 0.75, normal: 0.6 }, short02: { color: 0x3a3a3a } } })) {
       co.ready = true;
+      if (AI_COACH) aiFace = addAIFace(coach.root);
       coach.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (/casualsuit/.test(m.name || '')) co.shirt.push(m); });
       setCoachShirt();
     }
@@ -125,6 +127,7 @@ export function createScene(canvas) {
   camera.layers.enable(1);
   const judge = createJudge(scene, () => S, camera);
   const plush = createPlush(scene);
+  let aiFace = null;   // Tripo のコーチの まばたき・口
   { const rob = world.refl.onBeforeRender; // 氷の反射に判定の札・線を映さない
     world.refl.onBeforeRender = function (...a) { const v = judge.root.visible; judge.root.visible = false; rob.apply(this, a); judge.root.visible = v; }; }
   const scr = { yaw: 0, init: false };
@@ -386,6 +389,7 @@ export function createScene(canvas) {
     else if (talk > 0 || kind === 'sit') coach.look.t.copy(camera.position);
     else coach.look.t.set(0, 1.4, 0);
     coach.talking = talk; coach.finish();
+    if (aiFace) aiFace.update(time, talk > 0);
   }
 
   // ---- 映画のようなカメラ演出 ----
@@ -792,6 +796,7 @@ export function createScene(canvas) {
     },
     // --- デバッグ・テスト用 ---
     _freeze(v = true) { frozen = v; },
+    _aiFace(b, o) { return aiFace ? (aiFace._set(b, o), aiFace.meshes) : -1; },
     _sk(k) { return S[k]; },
     _step(dt = 1 / 60) { update(dt); },
     _render: render,

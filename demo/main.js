@@ -1209,7 +1209,7 @@ $('#btn-home').onclick = () => { A.play('click'); goto('title'); };
 
 /* ============================ 起動 ============================ */
 S.setMode('title'); renderStats();
-window.__game = { goto };
+window.__game = { goto }; window.__scene = sceneApi;   // 試すとき用
 (function tagLoop() {
   requestAnimationFrame(tagLoop);
   const tg = $('#tag'); let p = null;
