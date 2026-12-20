@@ -721,7 +721,7 @@ async function startPerformance() {
     const result = G.resolveElement(el, { grade, stamina });
     const seed = (Math.random() * 1e9) | 0;
     stamina = clamp(result.staminaAfter ?? (stamina - el.stamina), 0, 100);
-    log.elements.push({ el, result }); rec.push({ type: el.type, el, result, seed, grade });
+    log.elements.push({ el, result }); rec.push({ type: el.type, el, result, seed, grade }); notesBook().learn(el.type);
     if (result.fall) log.stops++;
     A.play(TYPE_SOUND[el.type] || 'jump'); setStamina(stamina);
     caption('cap-p', el.name + '！');
