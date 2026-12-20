@@ -90,6 +90,15 @@ export const ELEMENTS = FAMILIES.flatMap((f) => f.vars.map(([id, bv, v, name]) =
 })));
 export const famOf = (id) => FAMILIES.find((f) => f.vars.some((v) => v[0] === id)) || null;
 
+// 体力と成功率。体力がこの値を切るごとに、成功率に掛ける値が 1 段下がる（作戦室と演技中のバーの色もこれに合わせる）
+export const STAMINA_ZONES = [
+  { min: 60, f: 1.00, name: 'ふつう' },
+  { min: 40, f: 0.92, name: '少し疲れ' },
+  { min: 20, f: 0.80, name: '疲れ' },
+  { min: 0, f: 0.62, name: 'へとへと' },
+];
+export const staminaZone = (s) => { const st = Math.min(100, Math.max(0, Number.isFinite(s) ? s : 100)); return STAMINA_ZONES.find((z) => st >= z.min) || STAMINA_ZONES[STAMINA_ZONES.length - 1]; };
+export const staminaFactor = (s) => staminaZone(s).f;
 export const PROGRAM_SIZE = 7;   // ペア ショートの要素数（rules/2026-27/program.json）
 export const PCS_FACTOR = 1.33;  // ペア ショートの演技構成点の係数（rules/2026-27/program.json の pcs_factors）
 

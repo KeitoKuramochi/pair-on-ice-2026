@@ -331,6 +331,14 @@ function setPick(id) {
   renderBuilder();
   CR.onAdd(e, old ? { replaced: old } : undefined);
 }
+// 体力バーの下のひとこと。60・40・20 を切るごとに成功率が下がる
+function zoneHint(left, n) {
+  const z = D.staminaZone(left), pc = f => Math.round((1 - f) * 100);
+  const rule = `体力が <b class="z1">60</b>・<b class="z2">40</b>・<b class="z3">20</b> を切るたびに、そのあとの技の成功率が下がる（${D.STAMINA_ZONES.slice(1).map(x => `−${pc(x.f)}%`).join('・')}）`;
+  if (!n || z.f === 1) return rule;
+  const lo = D.STAMINA_ZONES[D.STAMINA_ZONES.indexOf(z) - 1].min;
+  return `${n >= PROGRAM_SIZE ? "7 つ終わると" : "ここまでで"}体力は ${left}。${lo} を切ったあとの技は<b class="${left < 20 ? 'z3' : left < 40 ? 'z2' : 'z1'}">成功率 −${pc(z.f)}%</b>。${left < 20 ? 'どこかのレベルを下げよう。' : ''}<br>${rule}`;
+}
 // 技を選ぶ基準になる 3 つの数字
 const stLine = e => `<span>基礎点 <b>${e.bv.toFixed(2)}</b></span><span>成功率 <b>${Math.round(e.rate * 100)}</b>%</span><span>体力 <b>${e.stamina}</b></span>`;
 function optCard(f) {
@@ -377,8 +385,8 @@ function renderPick() {
   void jd;
   const l = slots.filter(Boolean).map(elById), bv = l.reduce((a, e) => a + e.bv, 0), used = l.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
   $('#b-est').innerHTML = `<span class="bsum">基礎点の合計 <b>${bv.toFixed(1)}</b></span><span class="bsum">体力 残り <b class="${left < 15 ? 'low' : ''}">${left}</b> / 100</span>
-    <i class="bbar"><i style="width:${Math.max(0, left)}%" class="${left < 15 ? 'low' : ''}"></i></i>
-    <small>${!l.length ? '技を選ぶと、ここに合計が出る。基礎点が高い技ほど体力を使い、失敗もしやすい' : left < 15 ? '体力が足りなくなりそう。どこかのレベルを下げよう' : '体力が 40 を切ると、そのあとの技は失敗しやすくなる'}</small>`;
+    <i class="bbar zb"><i style="width:${Math.max(0, left)}%;background-size:${10000 / Math.max(left, 1)}% 100%"></i><u style="left:20%">20</u><u style="left:40%">40</u><u style="left:60%">60</u></i>
+    <small>${zoneHint(left, l.length)}</small>`;
 }
 function renderOrder() {
   const box = $('#od-list'); box.innerHTML = '';
@@ -435,7 +443,7 @@ $('#btn-b-watch').onclick = () => { A.play('click'); startWatch(); };
 function openBuilder() { restoreSlots(); bStep = 'pick'; openType = SP_TYPES.find(t => typeAt(t) < 0) || null; renderBuilder(); renderStats(); renderNoteChip(); goto('builder'); setTimeout(() => CR.open(), 450); }
 
 /* ---- 作戦室のコーチ ---- */
-const stamFactor = st => { st = Math.min(100, Math.max(0, st)); return st >= 40 ? 1 - (100 - st) * 0.0005 : 0.97 * Math.pow(st / 40, 1.5); };   // game.js の staminaFactor と同じ
+const stamFactor = D.staminaFactor;
 const CR = createCoachRoom({
   $, size: PROGRAM_SIZE, els: () => ELEMENTS, slots: () => slots, elById, isLocked, stamFactor, spJudge,
   ack: () => { ackKey = slots.join(); },
@@ -696,7 +704,7 @@ function countUp(el, from, to, ms, f = fmt, done) {
   const step = t => { const p = clamp((t - t0) / ms, 0, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = f(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); else done?.(); };
   requestAnimationFrame(step);
 }
-function setStamina(v) { v = clamp(Math.round(v), 0, 100); const f = $('#sta-fill'); f.style.width = v + '%'; f.classList.toggle('low', v < 30); $('#sta-num').textContent = v; }
+function setStamina(v) { v = clamp(Math.round(v), 0, 100); const f = $('#sta-fill'); f.style.width = v + '%'; f.style.backgroundSize = `${10000 / Math.max(v, 1)}% 100%`; f.classList.toggle('low', v < 20); $('#sta-num').textContent = v; }
 function setCombo(n) { const c = $('#combo'); $('#combo-n').textContent = n; c.classList.remove('on'); if (n >= 2) { void c.offsetWidth; c.classList.add('on'); } }
 
 let lastLog = null, lastRec = [], lastScores = null, progressed = true;

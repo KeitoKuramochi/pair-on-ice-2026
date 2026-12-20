@@ -1,7 +1,7 @@
 [hidden]{display:none!important}
 /* PAIR ON ICE 2026 - 架空のテレビ中継デザイン
    色：深い藍の夜のリンク＋氷の白＋差し色 金 1 つ（赤・緑は「減点・ずれ」「OK」の意味だけに使う） */
-:root{
+:root{--zfill:linear-gradient(90deg,rgba(240,110,110,.55) 0 20%,rgba(240,160,85,.55) 20% 40%,rgba(232,210,110,.55) 40% 60%,#5fd690 60%);--ztrack:linear-gradient(90deg,rgba(240,110,110,.16) 0 20%,rgba(240,160,85,.16) 20% 40%,rgba(232,210,110,.16) 40% 60%,rgba(255,255,255,.1) 60%);
   --ink:#050b22; --navy:#0a1640; --navy2:#10224f; --line:rgba(190,222,255,.28);
   --ice:#eaf5ff; --ice2:#a6d3ff; --mute:#8fa8cc;
   --gold:#f5c242; --gold2:#ffe08a; --on-gold:#1b1400;
@@ -178,9 +178,9 @@ button{font-family:inherit}
 .sb-sta{gap:10px;flex:1 1 150px;min-width:140px;border-left:1px solid var(--line)}
 .sb-sta small{font-size:10.5px;letter-spacing:.14em;color:var(--ice2);font-weight:700;white-space:nowrap}
 .sb-sta b{font:800 20px var(--num);min-width:2.2ch;text-align:right}
-.bar{flex:1;height:10px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
-.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4cc994,#b9f59a);transition:width .7s cubic-bezier(.2,.8,.2,1),background .3s}
-.bar i.low{background:linear-gradient(90deg,var(--bad),#ff9a6a);animation:blink .6s infinite alternate}
+.bar{flex:1;height:10px;border-radius:2px;background:var(--ztrack);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--zfill);transition:width .7s cubic-bezier(.2,.8,.2,1),background .3s}
+.bar i.low{animation:blink .6s infinite alternate}
 @keyframes blink{to{filter:brightness(1.6)}}
 .sb-cell.combo{opacity:0;transition:.2s}.sb-cell.combo.on{opacity:1;animation:bump .3s}.sb-cell.combo b{color:var(--gold)}
 @keyframes bump{50%{transform:scale(1.2)}}
@@ -649,5 +649,7 @@ body.ei-on #s-builder > *,body.ei-on #s-lesson > *,body.ei-on #steps,body.ei-on 
 .opt .ost{margin:0;display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ice2)}
 .opt .ost b{font:800 14px var(--num);color:var(--ice);margin-left:2px}
 .bsum{margin-right:16px;font-size:14px}.b-est .bsum b{font-size:22px}.b-est b.low{color:#ff7a7a}
-.bbar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:6px 0 2px;overflow:hidden}
-.bbar i{display:block;height:100%;background:#7be3a0;transition:width .3s}.bbar i.low{background:#ff7a7a}
+.bbar{position:relative;display:block;height:10px;border-radius:3px;background:var(--ztrack);margin:6px 0 16px}
+.bbar>i{display:block;height:100%;border-radius:3px;background:var(--zfill);transition:width .3s,background-size .3s}
+.bbar u{position:absolute;top:0;height:10px;border-left:1px solid rgba(255,255,255,.35);text-decoration:none;font:700 10px var(--num);color:var(--ice2);padding-top:11px;transform:translateX(-50%);line-height:1}
+.b-est b.z1{color:#e8d27a}.b-est b.z2{color:#f0a25f}.b-est b.z3{color:#f07a7a}.b-est small b{font-size:inherit}

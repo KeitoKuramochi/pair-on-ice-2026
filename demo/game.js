@@ -1,5 +1,5 @@
 // 判定・採点・講評・学び。DOM にも three.js にも依存しない純粋なロジック。
-import { spJudge, TYPE_LABEL, ELEMENTS } from './data.js';
+import { spJudge, TYPE_LABEL, ELEMENTS, staminaFactor } from './data.js';
 
 const round2 = (x) => Math.round(x * 100) / 100 + 0; // -0 を 0 に
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -23,11 +23,6 @@ const FALL_P = { jump: 0.65, throw: 0.75, twist: 0.5, lift: 0.4, deathspiral: 0.
 const GOE_SUCCESS_BASE = { perfect: 3, great: 2, good: 1, miss: 1 };
 const GOE_FAIL_BASE = { perfect: -1, great: -1, good: -2, miss: -3 };
 
-function staminaFactor(s) {
-  const st = clamp(Number.isFinite(s) ? s : 100, 0, 100);
-  if (st >= 40) return 1 - (100 - st) * 0.0005;        // 100→1.0, 40→0.97
-  return 0.97 * Math.pow(st / 40, 1.5);                // 40 未満は強く下がる
-}
 
 export function resolveElement(el, { grade = 'good', stamina = 100, rng = Math.random } = {}) {
   const g = GRADE_ADJ[grade] !== undefined ? grade : 'miss';
