@@ -653,3 +653,7 @@ body.ei-on #s-builder > *,body.ei-on #s-lesson > *,body.ei-on #steps,body.ei-on 
 .bbar>i{display:block;height:100%;border-radius:3px;background:var(--zfill);transition:width .3s,background-size .3s}
 .bbar u{position:absolute;top:0;height:10px;border-left:1px solid rgba(255,255,255,.35);text-decoration:none;font:700 10px var(--num);color:var(--ice2);padding-top:11px;transform:translateX(-50%);line-height:1}
 .b-est b.z1{color:#e8d27a}.b-est b.z2{color:#f0a25f}.b-est b.z3{color:#f07a7a}.b-est small b{font-size:inherit}
+
+/* 作戦室: 使う体力のバー（左から 緑 → 黄 → 橙 → 赤。使った分だけ濃くなる） */
+.bbar.zu{background:linear-gradient(90deg,rgba(95,214,144,.16) 0 40%,rgba(232,210,110,.16) 40% 60%,rgba(240,160,85,.16) 60% 80%,rgba(240,110,110,.16) 80%)}
+.bbar.zu>i{background:linear-gradient(90deg,#4fc982 0 40%,#e2c65a 40% 60%,#ec9446 60% 80%,#e86060 80%)}

@@ -333,11 +333,11 @@ function setPick(id) {
 }
 // 体力バーの下のひとこと。60・40・20 を切るごとに成功率が下がる
 function zoneHint(left, n) {
-  const z = D.staminaZone(left), pc = f => Math.round((1 - f) * 100);
-  const rule = `体力が <b class="z1">60</b>・<b class="z2">40</b>・<b class="z3">20</b> を切るたびに、そのあとの技の成功率が下がる（${D.STAMINA_ZONES.slice(1).map(x => `−${pc(x.f)}%`).join('・')}）`;
+  const z = D.staminaZone(left), pc = f => Math.round((1 - f) * 100), used = 100 - left;
+  const rule = `体力を <b class="z1">40</b>・<b class="z2">60</b>・<b class="z3">80</b> より多く使うと、そのあとの技の成功率が下がる（${D.STAMINA_ZONES.slice(1).map(x => `−${pc(x.f)}%`).join('・')}）`;
   if (!n || z.f === 1) return rule;
-  const lo = D.STAMINA_ZONES[D.STAMINA_ZONES.indexOf(z) - 1].min;
-  return `${n >= PROGRAM_SIZE ? "7 つ終わると" : "ここまでで"}体力は ${left}。${lo} を切ったあとの技は<b class="${left < 20 ? 'z3' : left < 40 ? 'z2' : 'z1'}">成功率 −${pc(z.f)}%</b>。${left < 20 ? 'どこかのレベルを下げよう。' : ''}<br>${rule}`;
+  const lo = 100 - D.STAMINA_ZONES[D.STAMINA_ZONES.indexOf(z) - 1].min;
+  return `${n >= PROGRAM_SIZE ? '7 つで' : 'ここまでで'}体力を ${used} 使う。${lo} を超えたあとの技は<b class="${used > 80 ? 'z3' : used > 60 ? 'z2' : 'z1'}">成功率 −${pc(z.f)}%</b>。${used > 80 ? 'どこかのレベルを下げよう。' : ''}<br>${rule}`;
 }
 // 技を選ぶ基準になる 3 つの数字
 const stLine = e => `<span>基礎点 <b>${e.bv.toFixed(2)}</b></span><span>成功率 <b>${Math.round(e.rate * 100)}</b>%</span><span>体力 <b>${e.stamina}</b></span>`;
@@ -384,8 +384,8 @@ function renderPick() {
   });
   void jd;
   const l = slots.filter(Boolean).map(elById), bv = l.reduce((a, e) => a + e.bv, 0), used = l.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
-  $('#b-est').innerHTML = `<span class="bsum">基礎点の合計 <b>${bv.toFixed(1)}</b></span><span class="bsum">体力 残り <b class="${left < 15 ? 'low' : ''}">${left}</b> / 100</span>
-    <i class="bbar zb"><i style="width:${Math.max(0, left)}%;background-size:${10000 / Math.max(left, 1)}% 100%"></i><u style="left:20%">20</u><u style="left:40%">40</u><u style="left:60%">60</u></i>
+  $('#b-est').innerHTML = `<span class="bsum">基礎点の合計 <b>${bv.toFixed(1)}</b></span><span class="bsum">使う体力 <b class="${used > 80 ? 'low' : ''}">${used}</b> / 100</span>
+    <i class="bbar zu"><i style="width:${Math.min(100, used)}%;background-size:${10000 / Math.max(used, 1)}% 100%"></i><u style="left:40%">40</u><u style="left:60%">60</u><u style="left:80%">80</u></i>
     <small>${zoneHint(left, l.length)}</small>`;
 }
 function renderOrder() {
