@@ -563,7 +563,7 @@ renderVoice();
 voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voiceOff = !voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
 function speak(t) {
   if (!voiceOn || !('speechSynthesis' in window) || navigator.webdriver) return;   // 自動テストでは読み上げない（OS の音声は Chrome の消音が効かない）
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.08; u.pitch = 1.05; const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  try { speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.08; u.pitch = 1.05; const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
 }
 const capTok = {};
 async function caption(id, text, sp = false) {
