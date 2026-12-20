@@ -71,7 +71,7 @@ export function createLesson(o) {
   async function say(text, { actions = [], point = false, voice = true } = {}) {
     const id = ++seq;
     acts.innerHTML = ''; box.classList.add('typing');
-    const plain = text.replace(/<[^>]+>/g, '');
+    const plain = text.replace(/<span class="(?:real|gameonly)">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, '');   // 「本番でも使える」「ゲームだけ」の印は画面だけ。読み上げない
     S.call('coachTalk', Math.min(7, 1.2 + plain.length * 0.045)); if (point) S.call('coachPoint', 2.2);
     if (voice) o.speak?.(plain);
     const parts = text.split(/(<[^>]+>)/);

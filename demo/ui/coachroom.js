@@ -16,7 +16,7 @@ export function createCoachRoom(o) {
   async function say(text, { actions = [], point = false, voice = true } = {}) {
     const id = ++seq; nTalk++;
     acts.innerHTML = ''; box.classList.add('typing');
-    const plain = text.replace(/<[^>]+>/g, '');
+    const plain = text.replace(/<span class="(?:real|gameonly)">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, '');   // 「本番でも使える」「ゲームだけ」の印は画面だけ。読み上げない
     o.talk(Math.min(7, 1.2 + plain.length * 0.045)); if (point) o.point(2.2);
     if (voice) o.speak(plain);
     // HTML のタグは一度に出し、文字だけを少しずつ
@@ -266,7 +266,7 @@ export function createCoachRoom(o) {
   function open() {
     nTalk = 0;
     const l = cur();
-    if (!l.length) { if (!o.hasNote('sp')) { o.learn('sp'); return say(`ほな作戦立てよか。${REAL}${spLine()}。ここでは、その 7 つの技と順番を決める。\nついでに、本物の試合を見るときに役立つことも教えたる。<span class="real">本番でも使える</span>の印が付いた話は、<b>観戦ノート</b>に書いとくで。`, { actions: [{ label: '何から選ぶ？', fn: next }, { label: '観戦のコツ', fn: watch }] }); } return next(); }
+    if (!l.length) { if (!o.hasNote('sp')) { o.learn('sp'); return say(`ほな作戦立てよか。${REAL}${spLine()}。ここでは、その 7 つの技と順番を決める。\nついでに、本物の試合を見るときに役立つことも教えたる。この印が付いた話は、<b>観戦ノート</b>に書いとくで。`, { actions: [{ label: '何から選ぶ？', fn: next }, { label: '観戦のコツ', fn: watch }] }); } return next(); }
     if (l.length < o.size) return say(`おかえり。続きからやな。あと <b>${o.size - l.length} つ</b>や。`, { actions: [{ label: '次は何をする？', fn: next }, { label: 'おすすめを見せて', fn: rec }] });
     say('前の構成が残ってるで。このまま行くか、ワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }, { label: 'おすすめを見せて', fn: rec }] });
   }
