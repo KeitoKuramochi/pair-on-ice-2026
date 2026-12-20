@@ -621,3 +621,21 @@ export function coachPose(kind, t, { talk = 0, cheer = false, point = 0 } = {}) 
   return a;
 }
 const lerpN = (x, y, k) => x + (y - x) * k;
+
+// ---------- 演技のあとのお辞儀 ----------
+// u: お辞儀の深さ 0〜1。wave: 空いている手を振る 0〜1。男性は右手、女性は左手で相手と手をつなぐ
+const STAND_M = pose(leg('l', 4, 7, 7), leg('r', 4, 7, 7), arms(20, 8, 16, 30, 30, 30), { spinePitch: 2 });
+const STAND_W = pose(leg('l', 4, 5, 7), leg('r', 4, 5, 7), arms(30, 30, 30, 20, 8, 16), { spinePitch: 2 });
+export function bowPose(who, t, u = 0, wave = 0) {
+  const man = who === 'man', a = (man ? STAND_M : STAND_W).slice(), fr = man ? 'l' : 'r';
+  const set = (k, v) => { a[IDX[k]] = v; };
+  // お辞儀: 腰から前へ。女性は片足を後ろに引いて膝を曲げる
+  set('pelvisPitch', 26 * u); set('spinePitch', 2 + 30 * u); set('headPitch', 14 * u);
+  for (const s of ['l', 'r']) { set(s + 'HipFlex', 4 + 30 * u); set(s + 'Knee', 7 + 8 * u); }
+  if (!man) { set('lHipFlex', 4 - 16 * u); set('lKnee', 7 + 26 * u); set('lAnkle', 18 * u); set('rKnee', 7 + 24 * u); }
+  // 空いている手: 客席へ大きく広げる → お辞儀では胸の前へ → 手を振る
+  const wv = Math.sin(t * 7 + (man ? 0 : 1.3));
+  set(fr + 'ShAbd', 78 - 50 * u + 70 * wave + 10 * wave * wv); set(fr + 'ShFlex', 24 + 30 * u - 6 * wave);
+  set(fr + 'Elbow', 12 + 50 * u + 20 * wave * (wv > 0 ? 1 : 0.4));
+  return a;
+}

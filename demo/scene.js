@@ -11,7 +11,8 @@ import { createRoom } from './scene/room.js';
 import { createLessonRink } from './scene/lessonrink.js';
 import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
-import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose } from './scene/choreo.js';
+import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose, bowPose } from './scene/choreo.js';
+import { createPlush } from './scene/plush.js';
 
 // ---- ループ状の滑走路 ----
 function makeLoop(L0 = 11, r0 = 6.5) {
@@ -121,6 +122,7 @@ export function createScene(canvas) {
   let cine = null; // { name, t, dur, sync, resolve }
   camera.layers.enable(1);
   const judge = createJudge(scene, () => S, camera);
+  const plush = createPlush(scene);
   { const rob = world.refl.onBeforeRender; // 氷の反射に判定の札・線を映さない
     world.refl.onBeforeRender = function (...a) { const v = judge.root.visible; judge.root.visible = false; rob.apply(this, a); judge.root.visible = v; }; }
   const scr = { yaw: 0, init: false };
@@ -162,6 +164,35 @@ export function createScene(canvas) {
       if (xw > 0.001) mixPose(st.pose, crossPose(ph, { man: k === 'man', hold: k, dir: pair.lean < 0 ? 'right' : 'left' }), xw, st.pose);
     }
     M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
+  }
+
+  // ---- 演技のあとのお辞儀 ----
+  // 0〜1.6 秒: すべりながら止まって審判の方（+z）を向く → 1.9〜3.3 秒: お辞儀 → 3.5〜4.6 秒: 反対の客席へ向きを変える
+  // → 4.8〜6.2 秒: もう一度お辞儀 → 手を振る。2.6 秒ごろから客席からぬいぐるみが投げ込まれる
+  const BOW = { dur: 7.6, b1: [1.9, 3.3], turn: [3.5, 4.6], b2: [4.8, 6.2], toss: 2.6 };
+  const bowAmt = (t, [a, b]) => { const u = (t - a) / (b - a); return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * Math.min(1, u * 1.25)) ** 1.5; };
+  function bowState(dt, M, W) {
+    const b = running; b.t += dt; const t = b.t;
+    if (!b.init) {
+      b.init = true; startBlend(0.9);
+      const mx = (M.x + W.x) / 2, mz = (M.z + W.z) / 2, c = pairCenter(), f = fwdOf(c.psi);
+      b.x = mx; b.z = mz; b.vx = f[0] * pair.v; b.vz = f[1] * pair.v; b.yaw0 = c.psi;
+      // リンクの真ん中寄りで止まる（カメラが客席にめり込まないように）
+      b.tx = clamp(mx + b.vx * 0.8, -14, 14); b.tz = clamp(mz + b.vz * 0.8, -4.5, 4.5);
+    }
+    // 位置: 目標の場所へなめらかに寄せる
+    const k = 1 - Math.exp(-dt * 2.2); b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k;
+    // 向き: 進行方向 → 0°（審判）→ 180°（反対側）
+    const u1 = smooth(t / 1.5), u2 = smooth((t - BOW.turn[0]) / (BOW.turn[1] - BOW.turn[0]));
+    const yawA = b.yaw0 + wrap180(0 - b.yaw0) * u1, yaw = lerp(yawA, 180, u2);
+    const u = Math.max(bowAmt(t, BOW.b1), bowAmt(t, BOW.b2)), wave = smooth((t - 6.3) / 0.5) + smooth((t - 1.2) / 0.4) * (1 - smooth((t - 1.8) / 0.2)) * 0.5;
+    const l = leftOf(yaw);
+    M.pose.set(bowPose('man', time, u, wave)); W.pose.set(bowPose('woman', time, u, wave));
+    M.x = b.x + l[0] * 0.5; M.z = b.z + l[1] * 0.5; M.wyaw = yaw;
+    W.x = b.x - l[0] * 0.5; W.z = b.z - l[1] * 0.5; W.wyaw = yaw;
+    M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
+    if (!b.tossed && t >= BOW.toss) { b.tossed = true; plush.toss(60, 4.5); world.crowd.set(1, 7); world.pulse(0xffd166, 0.8); }
+    if (!b.done && t >= BOW.dur) { b.done = true; b.job.resolve(); }   // 終わっても次の場面まで、この姿勢で手を振り続ける
   }
 
   // 説明中の待機位置（奥の左。lessonrink.js の話す画角は右奥を向くので映らない）
@@ -219,6 +250,7 @@ export function createScene(canvas) {
   }
   function startNext() {
     const job = queue.shift(); if (!job) { running = null; return; }
+    if (job.kind === 'bow') { running = { kind: 'bow', t: 0, job, init: false }; return; }
     if (job.kind === 'glide') { running = { kind: 'glide', t: 0, dur: job.sec, job }; pair.tgtV = 4.2; return; }
     lastJob = { kind: job.kind, type: job.type, mode: job.mode, fail: job.fail, seed: job.seed };
     running = { kind: 'el', ctx: beginElement(job), job };
@@ -257,6 +289,7 @@ export function createScene(canvas) {
         if (ctx.t >= el.dur) { finishElement(ctx); const j = running.job; running = null; j.resolve(); }
         return;
       }
+      if (running && running.kind === 'bow') { bowState(dt, M, W); return; }
       if (running && running.kind === 'glide') {
         running.t += dt; if (running.t >= running.dur) { const j = running.job; running = null; j.resolve(); }
       }
@@ -355,7 +388,7 @@ export function createScene(canvas) {
 
   // ---- 映画のようなカメラ演出 ----
   const dirv = (th) => [Math.sin(th), Math.cos(th)];
-  const CINE = { intro: { dur: 3.2 }, jump: { dur: 2.6, sync: true, pre: 0.75, post: 0.7 }, landing: { dur: 2.0, sync: true, pre: 0.95, post: 1.0 }, finish: { dur: 5.2 }, kisscry: { dur: Infinity } };
+  const CINE = { intro: { dur: 3.2 }, jump: { dur: 2.6, sync: true, pre: 0.75, post: 0.7 }, landing: { dur: 2.0, sync: true, pre: 0.95, post: 1.0 }, finish: { dur: 5.2 }, bow: { dur: 60 }, kisscry: { dur: Infinity } };
   function endCine() { if (!cine) return; const r = cine.resolve; cine = null; camSnap = false; if (r) r(); }
   function cineCam(dtR) {
     const c = cine; c.t += dtR;
@@ -383,6 +416,10 @@ export function createScene(canvas) {
     } else if (c.name === 'finish') {
       const e = su, d = dirv(heading + sd * lerp(0.7, 1.45, e)), R = lerp(3.4, 19, e);
       P.set(mx + d[0] * R, lerp(1.25, 8.5, e * e), mz + d[1] * R); Lk.y = lerp(1.1, 0.8, e); fov = lerp(34, 48, e); kp = 14; kl = 14;
+    } else if (c.name === 'bow') {
+      // 審判側（+z）の正面から寄りで撮り、2 回目のお辞儀で引いて、ぬいぐるみが降るリンク全体を見せる
+      const e = smooth((c.t - 3.3) / 3.2), bx = running && running.kind === 'bow' ? running.x : mx, bz = running && running.kind === 'bow' ? running.z : mz;
+      P.set(bx + Math.sin(c.t * 0.25) * lerp(0.6, 3, e), lerp(1.6, 6.5, e), Math.min(bz + lerp(7.2, 12, e), 13)); Lk.set(bx, lerp(0.55, 0.2, e), bz - lerp(0, 3, e)); fov = lerp(36, 50, e); kp = 3; kl = 4;
     } else if (c.name === 'kisscry') {
       const e = smooth(c.t / 3.2);
       P.set(Math.sin(c.t * 0.35) * 0.6, 1.5 + 0.05 * Math.sin(c.t * 0.5), -8.2 + lerp(12.5, 10.0, e)); Lk.set(0, 2.55, -8.2); fov = lerp(54, 48, e); kp = 4; kl = 6;
@@ -484,6 +521,7 @@ export function createScene(canvas) {
     tmp.set((man.root.position.x + woman.root.position.x) / 2, 0, (man.root.position.z + woman.root.position.z) / 2);
     const pxScale = (H_ * dprNow) / (2 * Math.tan(camera.fov * D2R / 2));
     world.update(dt, time, camera, tmp, pxScale);
+    plush.update(dt);
   }
   // 大型ビジョン用のカメラ（実況の寄り・顔・リプレイ）
   function placeScreenCam(dtR) {
@@ -574,6 +612,7 @@ export function createScene(canvas) {
     if (mode !== 'perform' || kcOn) return null;
     let guard = 0;
     while ((!running || running.kind !== 'el') && guard++ < 40) {
+      if (running && running.kind === 'bow') { bowState(dt, M, W); return; }
       if (running && running.kind === 'glide') { running.job.resolve(); running = null; }
       if (!queue.length) break;
       startNext();
@@ -629,7 +668,7 @@ export function createScene(canvas) {
     },
     setMode(m) {
       if (!['title', 'select', 'perform', 'result', 'room', 'lesson'].includes(m) || m === mode) return;
-      startBlend(0.5); mode = m; camSnap = true; cheer = false; endCine(); snapPose = true;
+      startBlend(0.5); mode = m; plush.clear(); camSnap = true; cheer = false; endCine(); snapPose = true;
       if (kcOn) { kcOn = false; world.setKC(false); }
       world.setMood(m === 'room' ? 'select' : m === 'lesson' ? 'perform' : m);
       if (m !== 'lesson') lesson.show(false);
@@ -661,7 +700,7 @@ export function createScene(canvas) {
     reset() {
       for (const j of queue.splice(0)) j.resolve();
       if (running && running.job) running.job.resolve(); running = null;
-      initPair(); blend.t = 99; camSnap = true; cheer = false; camState.side = 0; faceCut = 0; faceCutStart = false; endCine(); judge.reset(); snapPose = true; headingInit = false;
+      initPair(); plush.clear(); blend.t = 99; camSnap = true; cheer = false; camState.side = 0; faceCut = 0; faceCutStart = false; endCine(); judge.reset(); snapPose = true; headingInit = false;
     },
     setPair(w) {
       if (!pairs[w] || w === which) return;
@@ -678,6 +717,9 @@ export function createScene(canvas) {
       return new Promise((resolve) => { queue.push({ kind: 'el', type, mode: m, fail, seed: o.seed, resolve }); });
     },
     glide(sec = 1.5) { return new Promise((resolve) => { queue.push({ kind: 'glide', sec, resolve }); }); },
+    // 演技のあとのお辞儀。客席からぬいぐるみと花束が投げ込まれる。終わったら resolve
+    bow() { const p = new Promise((resolve) => { queue.push({ kind: 'bow', resolve }); }); api.cinematic('bow'); return p; },
+    clearPlush() { plush.clear(); },
     // ===== V（3D）追加 =====
     // カメラ演出: 'intro'|'jump'|'landing'|'finish'|'kisscry' → 終わったら resolve する Promise
     cinematic(name) {
@@ -711,7 +753,7 @@ export function createScene(canvas) {
       if (faceCanvas === false || faceCanvas === true) { on = faceCanvas; faceCanvas = null; }
       if (on) {
         for (const j of queue.splice(0)) j.resolve(); if (running && running.job) running.job.resolve(); running = null;
-        kcOn = true; world.setKC(true); startBlend(0.5); camSnap = true;
+        kcOn = true; plush.clear(); world.setKC(true); startBlend(0.5); camSnap = true;
         if (faceCanvas) world.screens.setMode(faceCanvas); else world.screens.setMode('face');
         api.cinematic('kisscry');
         world.crowd.set(0.8, 6);
@@ -740,7 +782,7 @@ export function createScene(canvas) {
       cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if (ro) ro.disconnect();
       for (const j of queue.splice(0)) j.resolve(); if (running && running.job) running.job.resolve();
       for (const pr of [pairs.player, pairs.cpu]) { pr.man.dispose(); pr.woman.dispose(); scene.remove(pr.man.root, pr.woman.root, pr.woman.tail.group); }
-      endCine(); judge.dispose(); world.dispose(); composer.dispose(); rt.dispose(); renderer.dispose();
+      endCine(); judge.dispose(); plush.dispose(); world.dispose(); composer.dispose(); rt.dispose(); renderer.dispose();
     },
     // --- デバッグ・テスト用 ---
     _freeze(v = true) { frozen = v; },
