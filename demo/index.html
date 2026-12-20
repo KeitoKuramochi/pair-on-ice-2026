@@ -128,8 +128,14 @@
         <button class="chip" data-c="rec">おすすめの構成</button>
         <button class="chip" data-c="tips">組み合わせのコツ</button>
         <button class="chip" data-c="check">この構成どう？</button>
+        <button class="chip real-c" data-c="watch">観戦のコツ</button>
+        <button class="chip note-c" data-c="notes">観戦ノート</button>
       </div>
       <form class="rb-ask" id="rb-ask"><input id="rb-q" type="text" maxlength="200" placeholder="コーチに質問する（例：スローって何？）" autocomplete="off"><button class="btn small" type="submit">聞く</button></form>
+    </div>
+    <div class="notes-pane glass" id="notes-pane" hidden role="dialog" aria-label="観戦ノート">
+      <div class="rb-row"><h2 class="rb-h">観戦ノート <small>テレビで試合を見るときに使える <b id="notes-n"></b></small></h2><button class="btn ghost small" id="notes-close">閉じる</button></div>
+      <ul class="notes" id="notes-list"></ul>
     </div>
   </section>
 
@@ -239,7 +245,7 @@
         <div class="row"><button class="btn ghost small" id="btn-detail">くわしく</button></div>
       </div>
       <div class="glass panel adv" id="adv" hidden><h3>構成点を上げるには</h3><div class="advcards" id="adv-list"></div></div>
-      <div class="glass panel how" id="how" hidden><h3>スケートの見方 3つ</h3><ol id="how-list"></ol></div>
+      <div class="glass panel how" id="how" hidden><h3>スケートの見方 3つ</h3><ul class="notes" id="how-list"></ul></div>
       <div class="glass panel title-card" id="title-card" hidden></div>
       <div class="glass panel" id="res-btns" hidden><div class="row">
         <button class="btn" id="btn-retry">もう一度</button>

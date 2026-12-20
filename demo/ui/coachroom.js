@@ -18,6 +18,8 @@ const TYPE_WORDS = { jump: /ジャンプ/, throw: /スロー/, twist: /ツイス
 const pct = (x) => Math.round(x * 100);
 const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
 const pick = (a, seed) => a[Math.abs(seed | 0) % a.length];
+const REAL = '<span class="real">本番でも使える</span>';
+const GAME = '<span class="gameonly">ゲームだけ</span>';
 
 // 標準語の答え（ルールの答え）を、ゆるく関西弁に寄せる
 export function kansai(t) {
@@ -130,8 +132,8 @@ export function createCoachRoom(o) {
     say(`<b>${p.name}</b>にしたで。${p.why}。\n並びは、体力があるうちに成功率の低い技、後半に安定した技にしてある。期待得点は <b>${f2(ev.exp)}</b>、最後に体力が <b>${Math.max(0, ev.rawLeft)}</b> 残る計算や。`, { point: true, actions: [{ label: 'この構成どう？', fn: check }] });
   }
   const TIPS = [
-    () => '本物のペアのショートは、<b>ツイスト・スロー・ジャンプ・リフト・スピン・デススパイラル・ステップ</b>を 1 つずつ入れるのが決まりや。このゲームでは自由に選べるけど、1 つずつにするとバランスがええ。',
-    () => `体力が <b>40</b> を切ると、成功率がガクッと下がる。重たい技（体力を 14 以上使う技）を後ろに並べると危ないで。`,
+    () => REAL + '本物のペアのショートは、<b>ツイスト・スロー・ジャンプ・リフト・スピン・デススパイラル・ステップ</b>を 1 つずつ入れるのが決まりや。このゲームでは自由に選べるけど、1 つずつにするとバランスがええ。',
+    () => `${GAME}体力が <b>40</b> を切ると、成功率がガクッと下がる。重たい技（体力を 14 以上使う技）を後ろに並べると危ないで。`,
     () => '並べる順番も作戦のうちや。体力が多い<b>前半に難しい技</b>、疲れてくる<b>後半に安定した技</b>。ステップやスピンは最後に置きやすい。',
     () => {
       const c = o.els().find((e) => e.id === '3T+2T');
@@ -141,7 +143,7 @@ export function createCoachRoom(o) {
     () => 'リフトは基礎点がいちばん高くて成功率も高い、ペアの稼ぎ頭や。ただ体力をたくさん使うから、2 つ目の重たい技とは並べんほうがええ。',
   ];
   let tipN = 0;
-  function tips() { const t = TIPS[tipN++ % TIPS.length](); say(t, { actions: [{ label: '他のコツも', fn: tips }] }); }
+  function tips() { const t = TIPS[tipN++ % TIPS.length](); say(t, { actions: [{ label: '他のコツも', fn: tips }, { label: '観戦のコツ', fn: watch }] }); }
 
   function check() {
     const l = cur(), ev = evaluate(l);
@@ -176,11 +178,21 @@ export function createCoachRoom(o) {
   function onRemove(el) { if (el) say(`「${el.name}」を外したな。あと ${o.size - cur().length} つや。`, { voice: false }); }
   function explain(el) {
     lastEl = el;
-    const wp = (o.watchPoints(el) || []).slice(0, 2);
+    const n = o.noteFor(el.type);
     const acts = [];
     if (!o.isLocked(el.id) && !o.slots().includes(el.id)) acts.push({ label: '演技に入れる', fn: () => o.add(el.id) });
-    if (wp.length) acts.push({ label: '見るとこは？', fn: () => say(`「${el.name}」で見るとこは、${wp.map((w, i) => `<b>${i + 1}.</b> ${w}`).join('　')}。演技のあと「見直す」でも確かめられるで。`) });
-    say(`「<b>${el.name}</b>」は、${kansai(el.desc)}。基礎点 <b>${f2(el.bv)}</b>、成功率 ${pct(el.rate)}%、体力は ${el.stamina} 使う。${el.tips ? '\nコツは、' + kansai(el.tips.split('。')[0]) + '。' : ''}`, { actions: acts });
+    acts.push({ label: '観戦ノートを見る', fn: () => o.openNotes() });
+    say(`「<b>${el.name}</b>」は、${kansai(el.desc)}。基礎点は <b>${f2(el.bv)}</b>。${n ? `\n${REAL}${kansai(n.body)}\n見どころは「<b>${n.see}</b>」や。` : ''}\n${GAME}このゲームでは成功率 ${pct(el.rate)}%、体力を ${el.stamina} 使う。`, { actions: acts });
+    if (n) o.learn(n.id);
+  }
+  // 観戦のコツ（本番の試合を見るときに使える知識）を順に
+  const WATCH_ORDER = ['score', 'unison', 'landing', 'fall'];
+  let wn = 0;
+  function watch() {
+    const id = WATCH_ORDER.find((x) => !o.hasNote(x)) || WATCH_ORDER[wn++ % WATCH_ORDER.length];
+    const n = o.noteFor(id);
+    say(`${REAL}<b>${n.title}</b>や。テレビで見るときは「<b>${n.see}</b>」を見てみ。\n${kansai(n.body)}`, { actions: [{ label: '他の観戦のコツ', fn: watch }, { label: '観戦ノートを見る', fn: () => o.openNotes() }] });
+    o.learn(id);
   }
   async function ask(q) {
     q = String(q || '').trim(); if (!q) return;
@@ -189,7 +201,8 @@ export function createCoachRoom(o) {
     if (ty && /何|なに|どんな|って|とは|教えて/.test(q)) {
       const list = o.els().filter((e) => e.type === ty);
       const can = list.filter((e) => !o.isLocked(e.id)), lock = list.filter((e) => o.isLocked(e.id));
-      return say(`<b>${TYPE_JA[ty]}</b>は、${TYPE_ABOUT[ty]}。\n${can.length ? 'いま使えるのは ' + can.map((e) => `「${e.name}」（${f2(e.bv)}）`).join('、') + '。' : 'いまはまだ使えへん。'}${lock.length ? `\n${lock.map((e) => `「${e.name}」`).join('、')}は条件を満たすと使えるようになる。` : ''}`,
+      const nn = o.noteFor(ty); if (nn) setTimeout(() => o.learn(nn.id), 50);
+      return say(`<b>${TYPE_JA[ty]}</b>は、${TYPE_ABOUT[ty]}。${nn ? `\n${REAL}見どころは「<b>${nn.see}</b>」。` : ''}\n${can.length ? 'いま使えるのは ' + can.map((e) => `「${e.name}」（${f2(e.bv)}）`).join('、') + '。' : 'いまはまだ使えへん。'}${lock.length ? `\n${lock.map((e) => `「${e.name}」`).join('、')}は条件を満たすと使えるようになる。` : ''}`,
         { actions: can.slice(0, 3).map((e) => ({ label: `「${e.name}」を詳しく`, fn: () => explain(e) })) });
     }
     const el = named || lastEl;
@@ -206,9 +219,9 @@ export function createCoachRoom(o) {
   function open() {
     nTalk = 0;
     const l = cur();
-    if (!l.length) return next();
+    if (!l.length) { if (!o.hasNote('score')) return say('ほな作戦立てよか。ここでは技を 7 つ選んで順番を決める。\nついでに、本物の試合を見るときに役立つことも教えたる。<span class="real">本番でも使える</span>の印が付いた話は、<b>観戦ノート</b>に書いとくで。', { actions: [{ label: '何から選ぶ？', fn: next }, { label: '観戦のコツ', fn: watch }] }); return next(); }
     if (l.length < o.size) return say(`おかえり。続きからやな。あと <b>${o.size - l.length} つ</b>や。`, { actions: [{ label: '次は何をする？', fn: next }, { label: 'おすすめを見せて', fn: rec }] });
     say('前の構成が残ってるで。このまま行くか、ワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }, { label: 'おすすめを見せて', fn: rec }] });
   }
-  return { say, open, next, rec, tips, check, onAdd, onRemove, explain, ask, evaluate };
+  return { say, open, next, rec, tips, watch, check, onAdd, onRemove, explain, ask, evaluate };
 }

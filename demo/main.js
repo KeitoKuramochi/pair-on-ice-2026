@@ -5,6 +5,7 @@ import * as LD from './ui/labdata.js';
 import * as BC from './ui/bc.js';
 import * as LU from './ui/labui.js';
 import { createCoachRoom } from './ui/coachroom.js';
+import { createNotes, noteFor } from './ui/notes.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -257,6 +258,19 @@ const blankSave = () => ({ plays: 0, bestTotal: 0, bestTES: 0, bestPCS: 0, perfe
 let save = blankSave();
 try { save = Object.assign(blankSave(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 初回 */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+// 観戦ノート（本番の試合を見るときに使える知識）。演技中は知らせを出さない
+let NB = null;
+const notesBook = () => NB || (NB = createNotes(save, persist, (n, c, t) => {
+  renderNoteChip();
+  if (current !== 'perform' && current !== 'watch') toast(`観戦ノートに「<b>${n.title}</b>」を書いたで（${c} / ${t}）`, 2600);
+}));
+function renderNoteChip() { const b = document.querySelector('[data-c=notes]'); if (b) b.textContent = `観戦ノート ${notesBook().count()} / ${notesBook().total}`; }
+$('#notes-close').onclick = () => { $('#notes-pane').hidden = true; A.play('click'); };
+function openNotes() {
+  const N = notesBook(), pane = $('#notes-pane');
+  $('#notes-list').innerHTML = N.html(); $('#notes-n').textContent = `${N.count()} / ${N.total}`;
+  pane.hidden = false; A.play('click');
+}
 const pickD = n => (G && G[n] !== undefined) ? G[n] : (D && D[n] !== undefined ? D[n] : undefined);
 
 const UNLOCKS = (() => {
@@ -430,7 +444,7 @@ $('#btn-auto').onclick = autoFill;
 $('#btn-clear').onclick = () => { if (!slots.some(Boolean)) return; if (!confirm('えらんだ技をすべて外しますか？')) return; slots = Array(PROGRAM_SIZE).fill(null); A.play('click'); renderSlots(); };
 $('#btn-perform').onclick = () => { A.play('click'); program = slots.map(elById); startPerformance(); };
 $('#btn-b-watch').onclick = () => { A.play('click'); startWatch(); };
-function openBuilder() { restoreSlots(); buildTabs(); buildCards(); renderSlots(); renderStats(); goto('builder'); setTimeout(() => CR.open(), 450); }
+function openBuilder() { restoreSlots(); buildTabs(); buildCards(); renderSlots(); renderStats(); renderNoteChip(); goto('builder'); setTimeout(() => CR.open(), 450); }
 
 /* ---- 作戦室のコーチ ---- */
 const stamFactor = st => { st = Math.min(100, Math.max(0, st)); return st >= 40 ? 1 - (100 - st) * 0.0005 : 0.97 * Math.pow(st / 40, 1.5); };   // game.js の staminaFactor と同じ
@@ -440,9 +454,10 @@ const CR = createCoachRoom({
   add: id => addEl(id),
   speak: t => speak(t), talk: sec => S.call('coachTalk', sec), point: sec => S.call('coachPoint', sec),
   askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null,
+  learn: id => notesBook().learn(id), hasNote: id => notesBook().has(id), noteFor, openNotes,
   watchPoints: el => { try { return G.watchPoints?.(el) || []; } catch (e) { return []; } },
 });
-$('#rb-coach .rb-asks').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.play('click'); ({ next: CR.next, rec: CR.rec, tips: CR.tips, check: CR.check })[b.dataset.c]?.(); };
+$('#rb-coach .rb-asks').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.play('click'); ({ next: CR.next, rec: CR.rec, tips: CR.tips, check: CR.check, watch: CR.watch, notes: openNotes })[b.dataset.c]?.(); };
 $('#rb-ask').onsubmit = e => { e.preventDefault(); const q = $('#rb-q').value; $('#rb-q').value = ''; A.play('click'); CR.ask(q); };
 // 3D のホワイトボードとコーチの頭の位置に、HTML を合わせる
 let roomRaf = 0;
@@ -554,7 +569,7 @@ async function startWatch() {
     $('#w-banner').classList.add('on');
     // 先に「見るところ」を 1 つだけ教える（予想は演技を見たあと）
     const wp0 = wpFor(el)[0];
-    caption('cap-w', 'ここを見よう：' + wp0, true);
+    caption('cap-w', 'ここを見よう：' + wp0, true); notesBook().learn(el.type);
     await S.glide(1.2); if (id !== runId) return;
     // 演技
     A.play(TYPE_SOUND[el.type] || 'jump');
@@ -575,7 +590,7 @@ async function startWatch() {
       : ['転んだ・着氷が乱れた', '大きな乱れはない', '流れ・高さ・そろい'];
     $('#pq-t').textContent = pointsMode ? `基礎点は ${fmt(el.bv)} 点。今のは何点くらい？` : `今の${el.name}、どう見えた？`;
     $('#pq-s').textContent = pointsMode ? 'よければ足され、ミスなら引かれる' : '見たままで OK';
-    $('#p-hint').textContent = 'ここを見た？ ' + wp0;
+    $('#p-hint').textContent = 'ここを見た？ ' + wp0; notesBook().learn(el.type);
     const choice = await new Promise(resv => {
       const box = $('#pbtns'); box.innerHTML = '';
       labels.forEach((l, k) => { const b = mk('button', 'pb', `<b>${l}</b><small>${subs[k]}</small>`); b.onclick = () => { A.play('click'); resv(k); }; box.append(b); });
@@ -1128,7 +1143,10 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
   comm.classList.add('done'); renderComm();
   const sc2 = { ...sc, pcs: finalPcs, total: finalTotal };
   $('#adv-list').innerHTML = adviceFor(sc2, log).map(a => `<div class="advc">${a.title ? `<b>${a.title}</b>` : ''}<p>${shortSent(a.text, 38)}</p>${a.gain ? `<span class="gain">構成点 ${a.gain}</span>` : ''}</div>`).join('');
-  $('#how-list').innerHTML = HOW.map(h => { const title = typeof h === 'string' ? h.split('：')[0] : (h.title || ''); const body = typeof h === 'string' ? h.split('：').slice(1).join('：') : (h.body || h.text || ''); return `<li><details><summary>${title}</summary><p>${body}</p></details></li>`; }).join('');
+  if ((log.elements || []).some(x => x.result?.fall)) notesBook().learn('fall');
+  $('#how').querySelector('h3').innerHTML = `観戦ノート <small>テレビで試合を見るときのチェックリスト（${notesBook().count()} / ${notesBook().total}）</small>`;
+  $('#how-list').innerHTML = notesBook().html();
+  if (0) $('#how-list').innerHTML = HOW.map(h => { const title = typeof h === 'string' ? h.split('：')[0] : (h.title || ''); const body = typeof h === 'string' ? h.split('：').slice(1).join('：') : (h.body || h.text || ''); return `<li><details><summary>${title}</summary><p>${body}</p></details></li>`; }).join('');
   const t = rp.gstats.n ? LD.titleFor(rp.gstats) : '';
   if (t) $('#title-card').innerHTML = `<small>あなたの称号（ジャッジ予想 ${rp.gstats.hits} / ${rp.gstats.n} 当たり）</small><h3>${t}</h3>`;
   for (const s of ['#adv', '#how', ...(t ? ['#title-card'] : []), '#res-btns']) { $(s).hidden = false; void $(s).offsetWidth; $(s).classList.add('show'); await pace(200); }
