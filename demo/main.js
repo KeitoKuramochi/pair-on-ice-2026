@@ -155,25 +155,6 @@ function squareCanvas(src, sw, sh, mirror = false, zoom = 1) {
   return c;
 }
 
-function drawDefaultFace() {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const x = c.getContext('2d');
-  const bg = x.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#bfe8ff'); bg.addColorStop(1, '#e9f7ff');
-  x.fillStyle = bg; x.fillRect(0, 0, 512, 512);
-  x.fillStyle = '#3a2a40'; x.beginPath(); x.ellipse(256, 230, 190, 200, 0, 0, 7); x.fill();       // 髪(後ろ)
-  x.fillStyle = '#ffd9bf'; x.beginPath(); x.ellipse(256, 270, 150, 175, 0, 0, 7); x.fill();       // 顔
-  x.fillStyle = '#3a2a40'; x.beginPath(); x.ellipse(256, 130, 165, 90, 0, Math.PI, 0); x.fill();   // 前髪
-  x.beginPath(); x.moveTo(110, 150); x.quadraticCurveTo(170, 260, 215, 150); x.fill();
-  x.fillStyle = '#2a1d33';
-  [[195, 280], [317, 280]].forEach(([ex, ey]) => { x.beginPath(); x.ellipse(ex, ey, 17, 24, 0, 0, 7); x.fill();
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(ex + 5, ey - 8, 7, 0, 7); x.fill(); x.fillStyle = '#2a1d33'; });
-  x.fillStyle = 'rgba(255,100,150,.45)';
-  [[150, 335], [362, 335]].forEach(([cx, cy]) => { x.beginPath(); x.ellipse(cx, cy, 32, 20, 0, 0, 7); x.fill(); });
-  x.strokeStyle = '#c0394f'; x.lineWidth = 8; x.lineCap = 'round';
-  x.beginPath(); x.arc(256, 345, 42, 0.2 * Math.PI, 0.8 * Math.PI); x.stroke();
-  return c;
-}
-
 async function countdownShot() {
   if (camBusy || !stream) return; camBusy = true;
   $('#btn-shoot').disabled = true;
@@ -197,7 +178,8 @@ $('#file').onchange = e => {
   img.onerror = () => { $('#cam-msg').textContent = '画像を読み込めませんでした。'; };
   img.src = url; e.target.value = '';
 };
-$('#btn-noface').onclick = () => { A.play('click'); rawFace = drawDefaultFace(); finalFace = rawFace; useFace(); };
+// 顔なし: 似顔絵などは貼らず、モデルの顔のまま進む
+$('#btn-noface').onclick = () => { A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); goto('role'); };
 
 async function beginReview() {
   enhFace = null;
@@ -226,7 +208,7 @@ $('#btn-retake').onclick = () => { A.play('click'); setReview(false); $('#cam-ms
 $('#btn-ok').onclick = () => { A.play('click'); finalFace = ($('#yc-toggle').checked && enhFace) ? enhFace : rawFace; useFace(); };
 
 function drawFaces() {
-  [['#face-prev', 160], ['#rv-face', 200], ['#hud-face', 96], ['#who-face', 96]].forEach(([q, n]) => { const c = $(q); if (!c || !finalFace) return; const x = c.getContext('2d'); x.clearRect(0, 0, n, n); x.drawImage(finalFace, 0, 0, n, n); });
+  [['#face-prev', 160], ['#rv-face', 200], ['#hud-face', 96], ['#who-face', 96]].forEach(([q, n]) => { const c = $(q); if (!c) return; c.style.visibility = finalFace ? '' : 'hidden'; if (!finalFace) return; const x = c.getContext('2d'); x.clearRect(0, 0, n, n); x.drawImage(finalFace, 0, 0, n, n); });
 }
 let revealT = 0;
 function useFace() {
@@ -1174,7 +1156,7 @@ function fakeRun() {
 }
 {
   const h = location.hash.slice(1);
-  if (h) { finalFace = drawDefaultFace(); S.setFace(finalFace); drawFaces(); }
+  if (h) drawFaces();
   const D0 = () => { dbg.instant = true; };
   if (h === 'role') goto('role');
   else if (h === 'lab') openLab();

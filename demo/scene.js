@@ -300,7 +300,8 @@ export function createScene(canvas) {
   // ---- コーチ: キス＆クライでは隣に座る、組み立て画面では横に立つ、演技中はリンクの外から見守る ----
   const _cv = new THREE.Vector3();
   function updateCoach(dt) {
-    if (!co.ready || mode === 'title' || mode === 'select' || (mode === 'perform' && cine && cine.name === 'intro')) { coach.root.visible = false; return; }
+    // コーチは作戦室だけに出す（リンクの場面では出さない）
+    if (!co.ready || mode !== 'room') { coach.root.visible = false; return; }
     coach.root.visible = true;
     co.talk = Math.max(0, co.talk - dt);
     const talk = Math.min(1, co.talk * 2);
