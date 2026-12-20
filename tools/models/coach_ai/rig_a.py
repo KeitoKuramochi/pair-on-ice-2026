@@ -57,6 +57,8 @@ for i in range(300):
     z = 1.45 - i * 0.004
     te, ap = split(z)
     if te is not None and len(ap) > 5:
+        cx_ = sum(v.x for v in ap)/len(ap)
+        if cen and cx_ < cen[-1][1] - 0.05: break   # 腕の中心が急に体へ戻ったら脚。そこで止める
         if armpit is None: armpit = z
         armv += ap
         cen.append((z, sum(v.x for v in ap)/len(ap), sum(v.y for v in ap)/len(ap), te))

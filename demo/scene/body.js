@@ -12,7 +12,7 @@ import { DIMS as D, makeFaceCanvas } from './rig.js';
 const CQ = typeof location !== 'undefined' ? (location.search.match(/[?&]coach=([\w/]+)/) || [])[1] : null;
 export const AI_COACH = !CQ || !/mpfb/.test(CQ);
 export const AI_SKATERS = typeof location !== 'undefined' && /[?&]skaters=ai/.test(location.search);   // Tripo の選手（試験中）
-const URLS = { man: AI_SKATERS ? './models/skater_m.glb' : './models/man.glb', woman: './models/woman.glb', coach: !CQ || CQ === 'ai' ? './models/coach.glb' : CQ === 'mpfb' ? './models/coach_mpfb.glb' : `./models/${CQ}.glb` };
+const URLS = { man: AI_SKATERS ? './models/skater_m.glb' : './models/man.glb', woman: AI_SKATERS ? './models/skater_w.glb' : './models/woman.glb', coach: !CQ || CQ === 'ai' ? './models/coach.glb' : CQ === 'mpfb' ? './models/coach_mpfb.glb' : `./models/${CQ}.glb` };
 let _loading = null;
 export function loadBodies() {
   if (_loading) return _loading;
@@ -83,6 +83,7 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
       const n = m.name || '';
       if (opt.keepMaterials) {
         fixMat(m);
+        if (opt.matte) { m.roughness = 0.9; m.metalness = 0; m.metalnessMap = null; if (opt.bright) m.color.multiplyScalar(opt.bright); m.needsUpdate = true; }   // Tripo の選手: 髪や服がライトで白く光らないように
         const rc = opt.recolor && Object.keys(opt.recolor).find((k) => n.includes(k));
         if (rc) { // 服を清潔な単色に（しわの陰影は法線マップで残す）
           const r = opt.recolor[rc];
@@ -155,7 +156,7 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   // ---- 骨組みの見た目を隠す（靴・刃・スカートは残す）----
   const keep = new Set();
   if (!opt.hideFeet) for (const s2 of ['l', 'r']) sk.legs[s2].foot.traverse((o) => keep.add(o));
-  if (sk.skirt) { sk.skirt.layers.forEach((l) => keep.add(l.mesh)); }
+  if (sk.skirt && !opt.hideSkirt) { sk.skirt.layers.forEach((l) => keep.add(l.mesh)); }
   const hidden = [];
   sk.root.traverse((o) => { if (o.isMesh && !keep.has(o) && o.visible) { o.visible = false; hidden.push(o); } });
   if (sk.tail) sk.tail.group.visible = false;
