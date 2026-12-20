@@ -83,10 +83,17 @@ export function createScene(canvas) {
   // コーチ（人体モデルが読めたときだけ出す）
   const coach = createSkater({ name: 'coach', build: 'man', scale: 0.92, seed: 7, skinHex: '#e0b896', palette: { suit: 0x3a4048, suit2: 0x3a4048, pants: 0x22283a, trim: 0x9aa0a8, accent: 0x9aa0a8, hair: 0x222222, sheen: 0x888888, hue: 210, glitBase: '#111111', emissive: 0x000000 } });
   coach.root.visible = false; scene.add(coach.root);
-  const co = { ready: false, talk: 0, point: 0, turn: 0, x: 0, z: 0, yaw: 0, kind: '' };
+  const co = { ready: false, talk: 0, point: 0, turn: 0, x: 0, z: 0, yaw: 0, kind: '', shirt: [] };
+  // コーチのシャツ: 作戦室は明るい水色。レッスンは白いリンクに溶け込まないよう、少し濃い青にする
+  const COACH_SHIRT = { room: 0xb4cfec, lesson: 0x4f7fb8 };
+  function setCoachShirt() { const c = mode === 'lesson' ? COACH_SHIRT.lesson : COACH_SHIRT.room; for (const m of co.shirt) m.color.setHex(c); }
   const bodiesReady = useBody ? loadBodies().then((t) => {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
-    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0x9a9aa8, anime: { smooth: 0.55, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 7, lw: 2.6, ey: -1 } }, recolor: { casualsuit: { color: 0xb4cfec, map: false, rough: 0.75, normal: 0.6 } } })) co.ready = true;
+    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0x9a9aa8, anime: { smooth: 0.55, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 7, lw: 2.6, ey: -1 } }, recolor: { casualsuit: { color: COACH_SHIRT.room, map: false, rough: 0.75, normal: 0.6 } } })) {
+      co.ready = true;
+      coach.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (/casualsuit/.test(m.name || '')) co.shirt.push(m); });
+      setCoachShirt();
+    }
     return t;
   }).catch((e) => { console.warn('bodies', e); return null; }) : Promise.resolve(null);
   let which = 'player';
@@ -154,6 +161,17 @@ export function createScene(canvas) {
       const xw = smooth((Math.abs(pair.lean) - 4) / 8);
       if (xw > 0.001) mixPose(st.pose, crossPose(ph, { man: k === 'man', hold: k, dir: pair.lean < 0 ? 'right' : 'left' }), xw, st.pose);
     }
+    M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
+  }
+
+  // 説明中の待機位置（奥の左。lessonrink.js の話す画角は右奥を向くので映らない）
+  const PARK = { x: -9.5, z: -7.5, yaw: 35 }; // コーチのほうを向いて待つ
+  function parkState(M, W) {
+    M.reset(); W.reset();
+    M.pose.set(readyPose('man', time)); W.pose.set(readyPose('woman', time));
+    const l = leftOf(PARK.yaw);
+    M.x = PARK.x + l[0] * 0.45; M.z = PARK.z + l[1] * 0.45; M.wyaw = PARK.yaw - 12;
+    W.x = PARK.x - l[0] * 0.45; W.z = PARK.z - l[1] * 0.45; W.wyaw = PARK.yaw + 12;
     M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
   }
 
@@ -242,6 +260,8 @@ export function createScene(canvas) {
       if (running && running.kind === 'glide') {
         running.t += dt; if (running.t >= running.dur) { const j = running.job; running = null; j.resolve(); }
       }
+      // レッスンでコーチが説明している間は、選手をリンクの奥（話す画角の外）で待たせる。お手本の画角では今まで通り滑る
+      if (mode === 'lesson' && lessonView === 'talk') { parkState(M, W); return; }
       glideState(dt, M, W);
       return;
     }
@@ -386,9 +406,10 @@ export function createScene(canvas) {
       const a = time * 0.14, r = 28 + 4 * Math.sin(time * 0.2);
       want.set(Math.sin(a) * r, 8.5 + 2.5 * Math.cos(time * 0.17), Math.cos(a) * r); look.set(0, 2.6, 0); kPos = 2; kLook = 3;
     } else if (mode === 'lesson' && lessonView === 'talk') {
-      want.copy(lesson.cam.pos); want.x += Math.sin(time * 0.19) * 0.06; want.y += Math.sin(time * 0.29) * 0.025; look.copy(lesson.cam.look); kPos = 3; kLook = 3;
+      // ゆれは作戦室と同じくらい小さく（吹き出しの矢印をコーチの頭に固定しているので、大きく動かさない）
+      want.copy(lesson.cam.pos); want.x += Math.sin(time * 0.19) * 0.012; want.y += Math.sin(time * 0.29) * 0.006; look.copy(lesson.cam.look); kPos = 3; kLook = 3;
     } else if (mode === 'room') {
-      want.copy(room.cam.pos); want.x += Math.sin(time * 0.21) * 0.04; want.y += Math.sin(time * 0.33) * 0.02; look.copy(room.cam.look); kPos = 3; kLook = 3;
+      want.copy(room.cam.pos); want.x += Math.sin(time * 0.21) * 0.012; want.y += Math.sin(time * 0.33) * 0.006; look.copy(room.cam.look); kPos = 3; kLook = 3;
     } else if (mode === 'select') {
       const a = Math.sin(time * 0.35) * 0.35;
       want.set(Math.sin(a) * 4.3, 1.45 + 0.1 * Math.sin(time * 0.5), Math.cos(a) * 4.3); look.set(0, 1.1, 0); kPos = 2.5; kLook = 4;
@@ -600,6 +621,7 @@ export function createScene(canvas) {
       if (m !== 'lesson') lesson.show(false);
       showRoom(m === 'room');
       if (m === 'lesson') { lesson.show(true); lessonView = 'talk'; co.turn = 0; }
+      setCoachShirt();
       { const o = pairs[which]; o.man.root.visible = o.woman.root.visible = m !== 'room'; }
       if (m === 'perform' || m === 'lesson') {
         initPair();

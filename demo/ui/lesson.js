@@ -253,6 +253,7 @@ export function createLesson(o) {
     sec.classList.remove('demo'); $('#ls-see').hidden = true;
     S.call('lessonView', 'talk'); S.setTimeScale(1); S.call('judgeEye', D.type, false);
     if (!done) S.reset();
+    sync();
   }
   function afterDemo(type) {
     const k = D.kind, see = D.see;
@@ -309,23 +310,32 @@ export function createLesson(o) {
   };
 
   // ---- コーチの頭に吹き出しを合わせる ----
-  function sync() {
+  // 毎フレームは追わない。レッスンに入った時・お手本から話に戻った時（カメラが落ち着くまで約 1.5 秒）と、
+  // ウィンドウの大きさが変わった時だけ頭の位置を読み、その後は動かさない。
+  // 文の長さで吹き出しの高さが変わったときは、覚えておいた頭の位置で置き直す（はみ出し防止のみ）
+  let head = null;
+  function place() {
+    if (!head || D.on) return;
+    const hy = head.y, h = box.offsetHeight || 200;
+    const top = Math.round(Math.max(64, Math.min(window.innerHeight - h - 190, hy - 110)));
+    box.style.top = top + 'px';
+    box.style.setProperty('--tt', Math.round(Math.max(18, Math.min(h - 40, hy - top - 14))) + 'px');
+    box.style.setProperty('--hx', head.x + 'px');
+    box.classList.toggle('notail', head.x < 700 || head.x > window.innerWidth);
+  }
+  function sync(dur = 1500) {
     cancelAnimationFrame(raf);
+    const t0 = performance.now();
     const tick = () => {
-      if (!active()) return;
+      if (!active() || D.on) return;
       const L = S.call('roomLayout');
-      if (L && L.head && !D.on) {
-        const hy = L.head.y, h = box.offsetHeight || 200;
-        const top = Math.max(64, Math.min(window.innerHeight - h - 190, hy - 110));
-        box.style.top = top + 'px';
-        box.style.setProperty('--tt', Math.max(18, Math.min(h - 40, hy - top - 14)) + 'px');
-        box.style.setProperty('--hx', L.head.x + 'px');
-        box.classList.toggle('notail', L.head.x < 700 || L.head.x > window.innerWidth);
-      }
-      raf = requestAnimationFrame(tick);
+      if (L && L.head) { head = { x: Math.round(L.head.x), y: Math.round(L.head.y) }; place(); }
+      if (performance.now() - t0 < dur) raf = requestAnimationFrame(tick);
     };
     tick();
   }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (active()) place(); }).observe(box);
+  addEventListener('resize', () => { if (active() && !D.on) sync(400); });
 
   // ---- 出入り ----
   function open() {
