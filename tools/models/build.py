@@ -11,7 +11,7 @@ settings.update(cfg.get("settings", {}))
 basemesh = HumanService.deserialize_from_dict(info, settings)
 objs = [o for o in bpy.data.objects]
 rig0 = next(o for o in objs if o.type == 'ARMATURE')
-_ev = basemesh.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); print("HEIGHT_M", round(max((basemesh.matrix_world @ v.co).z for v in _ev.vertices), 3))
+_ev = basemesh.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); TOPZ = max((basemesh.matrix_world @ v.co).z for v in _ev.vertices); print("HEIGHT_M", round(TOPZ, 3))
 # ---- 衣装の塗り分け（部位ごとにマテリアルを分ける）----
 reg = cfg.get("regions")
 if reg:
@@ -77,6 +77,14 @@ if reg:
             if any(b.startswith(pf) for pf in prefixes):
                 poly.material_index = mats[rname]; cnt[rname] += 1; break
     print("REGIONS", dict(cnt))
+# ---- 服の骨の重みをならす（腕を下ろしたときに脇の布がはみ出すのを防ぐ）----
+if cfg.get("smooth_cloth_weights"):
+    for o in list(bpy.data.objects):
+        if o.type == 'MESH' and o is not basemesh and o.vertex_groups and any(k in o.name.lower() for k in ("suit", "shirt")):
+            bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True)
+            bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+            bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=0.6, repeat=cfg["smooth_cloth_weights"])
+            bpy.ops.object.mode_set(mode='OBJECT'); print("SMOOTHED", o.name)
 # ---- テクスチャを小さくする ----
 mx = cfg.get("tex_max", 1024)
 for img in bpy.data.images:
@@ -101,6 +109,10 @@ w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.node
 for i, ang in enumerate(cfg.get("views", [0, 90])):
     a = math.radians(ang); cam.location = (3*math.sin(a), -3*math.cos(a), 0.9); cam.rotation_euler = (math.radians(90), 0, a)
     sc.render.filepath = out_png.replace(".png", f"_{ang}.png"); bpy.ops.render.render(write_still=True)
+if cfg.get("face"):
+    hz = TOPZ - 0.13
+    cam.data.ortho_scale = 0.34; cam.location = (0, -3, hz); cam.rotation_euler = (math.radians(90), 0, 0)
+    sc.render.filepath = out_png.replace(".png", "_face.png"); bpy.ops.render.render(write_still=True)
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.export_scene.gltf(filepath=out_glb, export_format='GLB', export_apply=True, export_animations=False, export_image_format='WEBP', export_morph=False)
 print("DONE")

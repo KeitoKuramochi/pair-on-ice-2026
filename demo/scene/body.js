@@ -75,7 +75,19 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
     const mm = Array.isArray(o.material) ? o.material : [o.material];
     const out = mm.map((m) => {
       const n = m.name || '';
-      if (opt.keepMaterials) { fixMat(m); return m; }
+      if (opt.keepMaterials) {
+        fixMat(m);
+        const rc = opt.recolor && Object.keys(opt.recolor).find((k) => n.includes(k));
+        if (rc) { // 服を清潔な単色に（しわの陰影は法線マップで残す）
+          const r = opt.recolor[rc];
+          if (r.map === false) m.map = null;
+          m.color = new THREE.Color(r.color); if (r.rough != null) m.roughness = r.rough;
+          if (m.normalScale) m.normalScale.multiplyScalar(r.normal ?? 0.5);
+          m.side = THREE.DoubleSide; m.needsUpdate = true;
+        }
+        if (opt.eyeTint && /low-poly|high-poly/.test(n)) m.color = new THREE.Color(opt.eyeTint);
+        return m;
+      }
       if (n === 'suit') return glitterMat(mats.suit, null);
       if (n === 'pants') return new THREE.MeshPhysicalMaterial({ color: pal.pants, roughness: 0.5, metalness: 0.15, sheen: 0.6, sheenColor: new THREE.Color(0x8899cc) });
       if (n === 'tights') return new THREE.MeshPhysicalMaterial({ color: pal.tights ?? 0xe8b9a0, roughness: 0.42, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5 });
@@ -151,7 +163,8 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   const _rq = new THREE.Quaternion(), _pq = new THREE.Quaternion();
   sk.body = { model, bones, map, hidden, scale: s };
   curlFingers(bones);
-  if (!opt.noPhoto) setupPhotoFace(sk, model);
+  if (!opt.noPhoto || opt.anime) setupPhotoFace(sk, model);
+  if (opt.anime && sk.paintFace) sk.paintFace(drawAnimeFace, opt.anime);
 
   sk.syncBody = function () {
     if (sk.tail) sk.tail.group.visible = false;
@@ -223,6 +236,29 @@ function setupPhotoFace(sk, model) {
     if (isFace[a] && isFace[b] && isFace[c]) tris.push(a, b, c);
   }
   sk.body.photo = { tris: tris.length / 3 };
+  // 写真ではなく、線（眉・アイライン）だけを描いた透明な画像を肌に重ねる。目玉や眉の 3D はそのまま
+  sk.paintFace = function (draw, o = {}) {
+    if (!baseMap || !baseMap.image) return;
+    const src = document.createElement('canvas'); src.width = src.height = 256;
+    const g1 = src.getContext('2d');
+    if (o.smooth) { // 肌をならす: 顔の楕円を肌色で薄く塗る（毛穴や影を弱める）
+      g1.save(); g1.translate(128, FCY); g1.scale(FX, FY);
+      const gr = g1.createRadialGradient(0, 0, 0.3, 0, 0, 1.0);
+      gr.addColorStop(0, o.skin + 'ff'); gr.addColorStop(1, o.skin + '00');
+      g1.globalAlpha = o.smooth; g1.fillStyle = gr; g1.fillRect(-2, -2, 4, 4); g1.restore(); g1.globalAlpha = 1;
+    }
+    draw(g1, { EX, EY, EH }, o);
+    const im = baseMap.image, W = im.width, H = im.height;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c2 = cv.getContext('2d'); c2.drawImage(im, 0, 0, W, H);
+    for (let t = 0; t < tris.length; t += 3) {
+      const v = [tris[t], tris[t + 1], tris[t + 2]];
+      drawTri(c2, src, v.map((i) => P[i * 2]), v.map((i) => P[i * 2 + 1]), v.map((i) => uv.getX(i) * W), v.map((i) => uv.getY(i) * H));
+    }
+    const tex = new THREE.CanvasTexture(cv); tex.flipY = baseMap.flipY; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = baseMat.clone(); m.map = tex; m.needsUpdate = true; body.material = m;
+    if (o.hideBrows) brows.forEach((b) => { if (/eyebrow/.test(b.material?.name || '')) b.visible = false; });
+  };
   const orig = sk.setFace;
   sk.setFace = function (img) {
     orig.call(sk, img);
@@ -253,6 +289,34 @@ function setupPhotoFace(sk, model) {
     // 写真の眉・目と重ならないよう、眉・まつげ・目玉を隠す
     brows.forEach((o) => { o.visible = false; }); eyes.visible = false;
   };
+}
+// アニメ調の顔: 太めの眉と、上まぶたのはっきりした線を描く（座標は写真の枠: 目の中心 EX±EH, EY）
+function drawAnimeFace(g, { EX, EY, EH }, o) {
+  const k = o.k ?? {}; const ew = k.ew ?? 15, ey = k.ey ?? 0, by = k.by ?? -17, bw = k.bw ?? 3.2;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const sgn of [-1, 1]) {
+    const cx = EX + sgn * EH, cy = EY + ey;
+    // 上まぶたの線（目じり側を太く、少しはね上げる）
+    g.strokeStyle = o.line ?? '#1c1410';
+    g.lineWidth = k.lw ?? 2.6;
+    g.beginPath();
+    g.moveTo(cx - sgn * ew * 0.95, cy + 1.5);
+    g.quadraticCurveTo(cx, cy - ew * 0.62, cx + sgn * ew * 1.05, cy - 1.2);
+    g.stroke();
+    // 眉: 太めでまっすぐ気味、眉じりを細く
+    g.strokeStyle = o.brow ?? '#221a16';
+    for (let i = 0; i < 6; i++) {
+      const u0 = i / 6, u1 = (i + 1) / 6;
+      const x = (u) => cx - sgn * ew * 0.85 + sgn * u * ew * 2.05, y = (u) => cy + by - Math.sin(u * Math.PI * 0.7) * (k.arc ?? 1.6) + u * 2.2;
+      g.lineWidth = bw * (1.1 - u0 * 0.45);
+      g.beginPath(); g.moveTo(x(u0), y(u0)); g.lineTo(x(u1), y(u1)); g.stroke();
+    }
+  }
+  // 口: 短い線と、口角を少し上げる
+  if (k.mouth !== false) {
+    g.strokeStyle = 'rgba(120,60,50,0.55)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(EX - 11, EY + (k.my ?? 66)); g.quadraticCurveTo(EX, EY + (k.my ?? 66) + 3, EX + 11, EY + (k.my ?? 66)); g.stroke();
+  }
 }
 // 三角形 (sx,sy) の画像を (dx,dy) へアフィン変換で描く。継ぎ目が出ないよう少し広げて切り抜く
 function drawTri(g, img, sx, sy, dx, dy) {

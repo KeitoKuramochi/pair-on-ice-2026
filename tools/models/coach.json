@@ -2,34 +2,142 @@
  "info": {
   "phenotype": {
    "gender": 1.0,
-   "age": 0.72,
-   "muscle": 0.5,
-   "weight": 0.62,
-   "proportions": 0.8,
-   "height": 0.53,
+   "age": 0.47,
+   "muscle": 0.66,
+   "weight": 0.44,
+   "proportions": 1.0,
+   "height": 0.6,
    "cupsize": 0.5,
-   "firmness": 0.4,
+   "firmness": 0.5,
    "race": {
-    "asian": 0.7,
-    "caucasian": 0.25,
-    "african": 0.05
+    "asian": 0.75,
+    "caucasian": 0.22,
+    "african": 0.03
    }
   },
   "rig": "game_engine",
   "eyes": "low-poly/low-poly.mhclo",
-  "eyebrows": "eyebrow003/eyebrow003.mhclo",
+  "eyebrows": "eyebrow001/eyebrow001.mhclo",
   "eyelashes": "eyelashes02/eyelashes02.mhclo",
-  "hair": "short04/short04.mhclo",
-  "skin_mhmat": "middleage_asian_male/middleage_asian_male.mhmat",
+  "hair": "short01/short01.mhclo",
+  "skin_mhmat": "young_asian_male/young_asian_male.mhmat",
   "skin_material_type": "GAMEENGINE",
   "eyes_material_type": "MAKESKIN",
   "clothes_material_type": "MAKESKIN",
   "clothes": [
    "male_casualsuit01/male_casualsuit01.mhclo",
    "shoes02/shoes02.mhclo"
+  ],
+  "targets": [
+   {
+    "target": "l-eye-scale-incr",
+    "value": 0.9
+   },
+   {
+    "target": "l-eye-height2-incr",
+    "value": 0.6
+   },
+   {
+    "target": "l-eye-bag-decr",
+    "value": 1.0
+   },
+   {
+    "target": "l-cheek-volume-decr",
+    "value": 0.5
+   },
+   {
+    "target": "l-eye-corner2-up",
+    "value": 0.3
+   },
+   {
+    "target": "r-eye-scale-incr",
+    "value": 0.9
+   },
+   {
+    "target": "r-eye-height2-incr",
+    "value": 0.6
+   },
+   {
+    "target": "r-eye-bag-decr",
+    "value": 1.0
+   },
+   {
+    "target": "r-cheek-volume-decr",
+    "value": 0.5
+   },
+   {
+    "target": "r-eye-corner2-up",
+    "value": 0.3
+   },
+   {
+    "target": "nose-scale-vert-decr",
+    "value": 0.55
+   },
+   {
+    "target": "nose-scale-horiz-decr",
+    "value": 0.45
+   },
+   {
+    "target": "nose-point-width-decr",
+    "value": 0.5
+   },
+   {
+    "target": "nose-flaring-decr",
+    "value": 0.5
+   },
+   {
+    "target": "chin-width-decr",
+    "value": 0.6
+   },
+   {
+    "target": "chin-prominent-incr",
+    "value": 0.2
+   },
+   {
+    "target": "chin-height-incr",
+    "value": 0.1
+   },
+   {
+    "target": "head-invertedtriangular",
+    "value": 0.45
+   },
+   {
+    "target": "head-fat-decr",
+    "value": 0.6
+   },
+   {
+    "target": "mouth-scale-horiz-decr",
+    "value": 0.25
+   },
+   {
+    "target": "mouth-angles-up",
+    "value": 0.5
+   },
+   {
+    "target": "mouth-lowerlip-volume-decr",
+    "value": 0.3
+   },
+   {
+    "target": "eyebrows-trans-down",
+    "value": 0.3
+   },
+   {
+    "target": "forehead-scale-vert-decr",
+    "value": 0.9
+   },
+   {
+    "target": "mouth-lowerlip-height-decr",
+    "value": 0.3
+   },
+   {
+    "target": "mouth-upperlip-volume-decr",
+    "value": 0.3
+   }
   ]
  },
  "settings": {
   "subdiv_levels": 0
- }
+ },
+ "face": true,
+ "smooth_cloth_weights": 4
 }

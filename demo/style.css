@@ -513,6 +513,7 @@ body[data-screen=kc] .toast{top:auto;bottom:max(90px,12vh)}
 .real,.gameonly{display:inline-block;font-size:11.5px;font-weight:800;border-radius:4px;padding:0 6px;margin-right:6px;vertical-align:1px}
 .real{background:#16285e;color:#fff}.gameonly{background:#e7e3d8;color:#6a6252}
 .rb-asks .real-c{border-color:rgba(245,194,66,.6);color:var(--gold2)}.rb-asks .note-c{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+.notes-pane[hidden]{display:none}
 .notes-pane{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:84vh;overflow-y:auto;padding:16px 18px;z-index:30;display:flex;flex-direction:column;gap:10px}
 .notes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .nt{border:1px dashed var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:13px}
