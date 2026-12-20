@@ -1,0 +1,7 @@
+# 学習した A（Gemma 3 4B + LoRA）を手元で動かすためのもの。12/20 に Mac（Apple シリコン）で動作を確認した版
+torch>=2.6
+transformers==5.27.1
+peft==0.22.0
+safetensors>=0.5
+huggingface_hub>=0.30
+accelerate>=1.0

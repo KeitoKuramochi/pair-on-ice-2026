@@ -1,0 +1,35 @@
+id,topic,old_rule_ja,valid_from,valid_to,rule_2026_27_ja,source,confidence,related
+H001,採点方式,6.0方式。技術点と芸術点（プレゼンテーション）を審判ごとに6.0満点で付け、審判ごとの順位の多数決で順位を決めた,〜,2003-04,IJS。要素ごとの点（基礎点＋GOE）と演技構成点の合計で順位を決める,ISU Special Regulations 2006; https://en.wikipedia.org/wiki/6.0_system,確認済,T138;T139;T144;T152
+H002,採点方式,ISU の大会で最後に6.0が出たのは2004年の世界選手権,2004,2004,6.0方式は国際大会では使われていない,https://www.deseret.com/2004/6/10/19833798/new-judging-system-for-figure-skating/,確認済,T144
+H003,審判の匿名,審判の名前を伏せて点を公表する匿名採点,2004-05,2015-16,審判ごとの点と審判名の対応が分かる（2016年の総会で匿名採点を廃止）,https://www.ksl.com/article/40141735,要確認,T155;T156
+H004,GOE の幅,GOE は −3〜+3 の7段階。1段階の値は要素ごとに表で決まっていた,2004-05,2017-18,GOE は −5〜+5 の11段階。1段階は基礎点の10%（コレオ要素は固定値）,rules/2026-27/sov.csv; https://en.wikipedia.org/wiki/List_of_highest_scores_in_figure_skating,確認済,T160
+H005,世界最高得点,2018-19 に GOE が ±5 になったとき、それまでの最高得点は「歴史的記録」になり、記録を数え直した,2018-19,2018-19,2018-19 以降の点だけを比べる,https://en.wikipedia.org/wiki/List_of_highest_scores_in_figure_skating,確認済,T160
+H006,演技構成点の項目,演技構成点は5項目：スケーティングスキル、トランジション、パフォーマンス、コンポジション、音楽の解釈,2004-05,2021-22,3項目：コンポジション、プレゼンテーション、スケーティングスキル,ISU Special Regulations 2006 Rule（Program Component Score）; research/protocols_extra/pcs.csv; S021,確認済,T159;K023
+H007,演技構成点の係数（ペア）,ペアの係数は SP 0.80、FS 1.60（5項目それぞれに掛ける）,2004-05,2021-22,SP 1.33、FS 2.67（3項目それぞれに掛ける）,ISU Special Regulations 2006（SP 0.8・FS 1.6）; research/protocols_extra/pcs.csv（2018-19〜2021-22 の factor 列）; ISU Communication 2786,確認済,K025;K026
+H008,演技構成点の満点（ペア）,5項目×10点×係数で SP 40.00、FS 80.00,2004-05,2021-22,3項目×10点×係数で SP 39.90、FS 80.10,H006・H007 からの計算,確認済,K027
+H009,後半ボーナス（ペア）,ペアの FS でも、後半に跳んだスローとジャンプは基礎点が1.1倍になった,〜,要確認,ペアには後半ボーナスがない。1.1倍はシングルだけ（SP は最後の1本、FS は最後の3本）,ISU Special Regulations 2006（ペアのスロー・ジャンプも対象）; ISU Special Regulations 2026 Rule 353（Single Skating のみ）; research/protocols_extra/elements.csv（2018-19 以降、同じ要素の基礎点は前半・後半で同じ）,確認済,K200;K201
+H010,後半ボーナス（シングル）,後半に跳んだジャンプはすべて1.1倍,〜,2017-18,SP は最後の1本、FS は最後の3本だけが1.1倍,ISU Special Regulations 2026 Rule 353; https://nzifsa.org.nz/rules/2176%20SP%20changes%20accepted%20by%20the%202018%20ISU%20Congress.pdf,確認済,T162
+H011,ジャンプの基礎点,ペアのソロジャンプ・スロー・ツイストの基礎点は 2018-19 から 2026-27 まで変わっていない（例：3T 4.20、3LoTh 5.00、3Tw3 5.70）,2018-19,2026-27,同じ,research/protocols_extra/elements.csv; research/protocols/elements.csv; rules/2026-27/sov.csv,確認済,K054;K060;K062
+H012,繰り返しジャンプ（+REP）,同じ3回転・4回転を3本目以降に繰り返すと基礎点の70%,要確認,2025-26,基礎点の80%,ISU Communication 2707（2025-26）; ISU Communication 2786 Remark 5（2026-27）,確認済,K049;K136
+H013,オイラー,1Eu の基礎点 0.50。ジャンプシークエンスの間に入れると点になった,要確認,2025-26,Eu の基礎点 0.00（点の付かないジャンプ扱い）,ISU Communication 2707; ISU Communication 2786; TP Handbook Singles 2026-27,確認済,T023
+H014,オイラーの名前,ISU の規則での名前は「ハーフループ」,〜,2018-19,オイラー（Eu）,https://en.wikipedia.org/wiki/Euler_jump,確認済,T023
+H015,スピンの基礎点,ペアスピンコンビネーション PCoSp のレベルB〜4は 2.50・3.00・3.50・4.00・4.50,要確認,2025-26,2.80・3.30・3.90・4.40・5.00,rules/2025-26/sov.csv; rules/2026-27/sov.csv,確認済,K070
+H016,スピンの基礎点,ペアスピン PSp のレベルB〜4は 1.70・2.00・2.50・3.00・3.50,要確認,2025-26,1.90・2.20・2.80・3.30・3.90,rules/2025-26/sov.csv; rules/2026-27/sov.csv,確認済,K069
+H017,スピンの基礎点,ソロスピンコンビネーション CCoSp4 は 3.50,要確認,2025-26,4.20（ソロスピン全体が値上げ）,rules/2025-26/sov.csv; rules/2026-27/sov.csv,確認済,K074
+H018,ステップの基礎点,ステップシークエンス StSq のレベルB〜4は 1.50・1.80・2.60・3.30・3.90,要確認,2025-26,1.60・1.90・2.70・3.50・4.10,rules/2025-26/sov.csv; rules/2026-27/sov.csv,確認済,K071
+H019,コレオシークエンスの基礎点,ChSq1 は 3.00（GOE 1段階 ±0.50）,要確認,2025-26,ChSq1 は 3.50（GOE 1段階 ±0.50）。ただしペアの FS には入らない,rules/2025-26/sov.csv; rules/2026-27/sov.csv; rules/2026-27/program.json,確認済,K072
+H020,リフトの基礎点,グループ5B（後ろ向きのラッソ）5BLi のレベルB〜4は 5.00〜6.50,要確認,2025-26,5.40・5.80・6.20・6.60・7.00（ほかのグループは変わらない）,rules/2025-26/sov.csv; rules/2026-27/sov.csv,確認済,K067
+H021,新しい要素,コレオペアリフト・コレオペアスピンはなかった,〜,2025-26,ChPLi1 4.50、ChPSp1 3.50 が新設され、ペア FS に1本ずつ入れられる,ISU Communication 2786; Rule 621,確認済,
+H022,ペア SP のリフト,シニア SP のリフトはグループ5（ラッソ）の踏み切り,2025-26,2025-26,グループ3（腰を持つ hip lift）の踏み切り,research/knowledge.csv K187; ISU Special Regulations 2026 Rule 620-2,確認済,K150;K151;K187
+H023,ペア SP のスピン,シニア SP のスピンはソロスピンコンビネーション（二人が別々に回る、5回転以上ずつ）,2025-26,2025-26,ペアスピンコンビネーション,research/knowledge.csv K165・K187; Rule 620-2,確認済,K165;K189
+H024,ペア SP のデススパイラル,シニア SP のデススパイラルは後ろ向き内側（BiDs）,2025-26,2025-26,前向き内側（FiDs）,research/knowledge.csv K161・K187; Rule 620-2,確認済,K161
+H025,ペア FS の要素数,シニア FS は最大11要素。リフト3本、ペアスピンコンビネーション、コレオシークエンスあり,要確認,2025-26,最大10要素。レベル付きリフト2本＋コレオペアリフト1本、コレオペアスピン1本。ステップ・ペアスピンコンビ・コレオシークエンスはない,research/knowledge.csv K193; Rule 621; rules/2026-27/program.json,確認済,K193;K197
+H026,ペアジュニア SP,ジュニア SP のリフトは G5、デススパイラルは BiDs,2025-26,2025-26,G3 リフト、ループのスロー（2回転か3回転）、ソロジャンプは2Lz か 2A、ペアスピンコンビ、FiDs,ISU Special Regulations 2026 Rule 620-3,確認済,K199
+H027,GOE +4・+5 の条件,太字の加点項目の最初の3つを満たすこと,要確認,2025-26,最初の2つを満たすこと,ISU Communication 2701（2025-26）; ISU Communication 2788（2026-27）,確認済,K076
+H028,ペアのジャンプの加点項目の順番,①そろい ②高さと距離 ③余裕,要確認,2025-26,①そろい ②よい踏み切りと着氷 ③余裕（高さと距離は5番目）,ISU Communication 2701; rules/2026-27/goe_plus_pairs.csv,確認済,K080
+H029,コレオ要素の加点項目の順番,①創造性 ②曲に合う,要確認,2025-26,①曲に合い、プログラムの性格を表す ②創造性,ISU Communication 2701; ISU Communication 2769; rules/2026-27/goe_plus_pairs.csv,確認済,K085
+H030,ペア SP の今後,—,2027-28,2027-28,2027-28 のシニア SP：G4（手と手のプレス）リフト、ソロスピンコンビ（足替え1回）、後ろ向き外側デススパイラル BoDs など。2028-29：G5 ラッソ、ペアスピンコンビ、BiDs,ISU Special Regulations 2026 Rule 620-2,確認済,
+H031,演技時間,SP 2分40秒、FS シニア4分・ジュニア3分30秒,要確認,2025-26,同じ,ISU Special Regulations 2026 Rule 502,確認済,K190;K194
+H032,演技構成点の上限（重大なミス）,重大なミス1つで各項目の上限 9.50、2つ以上で 8.75,要確認,2025-26,同じ,ISU Communication 2701; ISU Communication 2788,確認済,K034
+H033,男子の FS,男子 FS は4分30秒でジャンプ8本,〜,2017-18,4分でジャンプ7本（2018-19 から）,https://globetrottingbyphiliphersh.com/home/2018/6/18/balancing-act-skating-officials-moved-to-find-better-harmony-between-artistry-and-athleticism-in-the-sport,確認済,T161
+H034,義務図形,氷に図形を描く種目。1947年ごろまでは総合得点の60%,〜,1989-90,国際大会のシングルでは1990年に廃止,https://en.wikipedia.org/wiki/Compulsory_figures,確認済,T001;T002

@@ -438,3 +438,4 @@ body[data-screen=kc] .toast{top:auto;bottom:max(90px,12vh)}
 @media (max-width:520px){.g-btns{grid-template-columns:1fr 1fr}}
 .gcard b{font-size:clamp(20px,2.4vw,30px);line-height:1.15;display:flex;flex-direction:column;align-items:center}.gcard b small{font-size:13px;opacity:.8;margin-top:4px}
 .g-btns button{white-space:nowrap}
+.coach{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,255,255,.05);font-size:13.5px;line-height:1.55}.coach .cwho{display:block;font-size:11.5px;color:var(--gold);font-weight:700;margin-bottom:2px}

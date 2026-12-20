@@ -1,5 +1,6 @@
 // server.mjs - 依存なしの Node サーバー。demo/ を静的配信し、/api/* で Adaption と YouCam を中継する。
 //   node server.mjs        → http://localhost:8770/
+// 学習した A をこの PC で動かしているとき（python model/serve.py）は、質問タイムとコーチを A に聞く（LOCAL_MODEL_URL、既定 http://127.0.0.1:8771）。
 // 環境変数: ADAPTION_API_KEY / ADAPTION_MODEL（学習モデル。実況・採点・解説・助言）/ ADAPTION_BASE_MODEL（質問タイム用）
 //           ADAPTION_BASE_URL（既定 https://api.prod.adaptionlabs.ai）/ YOUCAM_API_KEY / PORT / HOST
 // 鍵はログにも応答にも出さない。鍵がなければ該当 API は 503 を返し、ブラウザ側はルールベースに落ちる。
@@ -16,6 +17,22 @@ const YOUCAM_BASE = 'https://yce-api-01.makeupar.com';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm' };
+
+const LOCAL = (process.env.LOCAL_MODEL_URL || 'http://127.0.0.1:8771').replace(/\/$/, '');
+let localUp = null;   // 最後に確かめた結果（{device} か null）
+async function checkLocal() {
+  try { const r = await fetch(`${LOCAL}/health`, { signal: AbortSignal.timeout(1500) }); localUp = r.ok ? await r.json() : null; } catch { localUp = null; }
+  return localUp;
+}
+async function local(kind, prompt) {
+  const r = await fetch(`${LOCAL}/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, prompt }), signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`local ${r.status}`);
+  return (await r.json()).text || '';
+}
+async function localSafe(kind, prompt) {   // A が止まっていたら null（次からは確かめ直す）
+  try { return await local(kind, prompt); } catch { localUp = null; return null; }
+}
 
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 async function readBody(req, limit) {
@@ -54,6 +71,21 @@ const JUDGE_INSTR_LIVE = 'ペアのフィギュアスケートの実況です。
 
 async function handleApi(req, res, route) {
   const body = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8') || '{}');
+  if (route === 'status') {
+    const l = await checkLocal();
+    return json(res, 200, { local: !!l, device: l?.device || null, adaption: !!process.env.ADAPTION_API_KEY });
+  }
+  if (route === 'coach') {
+    // 【コーチ】リプレイ の形（ゲームが作る）をそのまま A に渡す
+    if (!localUp && !(await checkLocal())) return json(res, 503, { error: 'local model not running' });
+    const text = await localSafe('coach', str(body.prompt, 600));
+    return text ? json(res, 200, { text, source: 'local' }) : json(res, 503, { error: 'local model failed' });
+  }
+  if (route === 'ask' && (localUp || await checkLocal())) {
+    // 学習データと同じ形「【コーチ】質問／…」で A に聞く
+    const text = await localSafe('ask', '【コーチ】質問／' + str(body.question, 300));
+    if (text) return json(res, 200, { text, source: 'local' });
+  }
   if (route === 'ask') {
     if (!need(res, 'ADAPTION_API_KEY', 'ADAPTION_BASE_MODEL')) return;
     const text = await adaption({ model: process.env.ADAPTION_BASE_MODEL, instructions: ASK_RULES + '\n' + str(body.context, 3000), input: str(body.question, 400), maxTokens: 500 });
@@ -154,4 +186,7 @@ http.createServer(async (req, res) => {
     console.error('[server]', req.url, e.code || '', String(e.message).slice(0, 80));
     if (!res.headersSent) json(res, e.code === 413 ? 413 : 502, { error: 'upstream failed' });
   }
-}).listen(PORT, HOST, () => console.log(`http://${HOST}:${PORT}/  (ADAPTION:${process.env.ADAPTION_API_KEY ? 'key' : 'no key'} YOUCAM:${process.env.YOUCAM_API_KEY ? 'key' : 'no key'})`));
+}).listen(PORT, HOST, async () => {
+  const l = await checkLocal();
+  console.log(`http://${HOST}:${PORT}/  (学習した A: ${l ? 'つながった（' + l.device + '）' : 'なし → 前もって作った答えで動く'}  ADAPTION:${process.env.ADAPTION_API_KEY ? 'key' : 'no key'} YOUCAM:${process.env.YOUCAM_API_KEY ? 'key' : 'no key'})`);
+});

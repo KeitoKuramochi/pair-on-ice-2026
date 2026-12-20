@@ -1,0 +1,53 @@
+{
+  "season": "2026-27",
+  "sources": {
+    "R": "ISU Special Regulations & Technical Rules Single & Pair Skating 2026, Rule 620・621",
+    "TP": "ISU Technical Panel Handbook Pair Skating 2026-27（2026-07-15）",
+    "SOV": "ISU Communication 2786"
+  },
+  "pcs_factors": {
+    "men":   { "sp": 1.67, "fs": 3.33 },
+    "women": { "sp": 1.33, "fs": 2.67 },
+    "pairs": { "sp": 1.33, "fs": 2.67 },
+    "source": "SOV"
+  },
+  "repetition_factor": 0.8,
+  "repetition_factor_source": "SOV Remarks 5（+Rep は基礎点の 80%）",
+  "pairs_senior_sp": {
+    "elements": 7,
+    "required": [
+      { "slot": "lift",         "rule": "グループ3（hip lift）のリフト", "codes": "3Li*" },
+      { "slot": "twist",        "rule": "ダブルかトリプルのツイスト（女性の踏切はルッツかフリップ）", "codes": "2Tw*, 3Tw*" },
+      { "slot": "throw",        "rule": "ダブルかトリプルのスロー（種類は自由）", "codes": "2*Th, 3*Th" },
+      { "slot": "solo_jump",    "rule": "ダブルかトリプルのソロジャンプ1本", "codes": "2*, 3*" },
+      { "slot": "spin",         "rule": "ペアスピンコンビネーション（足替え1回以上、姿勢変更1回以上）", "codes": "PCoSp*" },
+      { "slot": "death_spiral", "rule": "前向き内側のデススパイラル", "codes": "FiDs*" },
+      { "slot": "step",         "rule": "リンク全面を使うステップシークエンス", "codes": "StSq*" }
+    ],
+    "order": "自由",
+    "source": "R 620-2, TP"
+  },
+  "pairs_senior_fs": {
+    "max_elements": 10,
+    "max": [
+      { "slot": "lift",          "max": 2, "rule": "レベルの付くリフト。同じグループは不可。略号はすべて異なる" },
+      { "slot": "choreo_lift",   "max": 1, "codes": "ChPLi1" },
+      { "slot": "twist",         "max": 1, "rule": "回転数の制限なし。踏切はルッツ・フリップ・トウループ・アクセル" },
+      { "slot": "throw",         "max": 2, "rule": "異なる種類" },
+      { "slot": "solo_jump",     "max": 1 },
+      { "slot": "jump_combo",    "max": 1, "rule": "2本で構成。コンビかシークエンス" },
+      { "slot": "choreo_spin",   "max": 1, "codes": "ChPSp1" },
+      { "slot": "death_spiral",  "max": 1, "rule": "SP と違う種類" }
+    ],
+    "not_included": ["ステップシークエンス", "ペアスピンコンビネーション", "コレオシークエンス（ChSq）"],
+    "extra_elements": "上限を超えた要素は点にならない。最初の試技（許された回数）だけ数える",
+    "source": "R 621, TP（Step Sequence と Choreographic Sequence の項）"
+  },
+  "goe_plus": {
+    "start_goe": "加点項目の数: 1→+1, 2→+2, 3→+3, 4→+4, 5以上→+5",
+    "plus4_plus5": "太字の最初の2項目が必要",
+    "with_error": "減点が必要なミスがあると、開始 GOE は +4 まで",
+    "source": "ISU Communication 2769（コレオ要素）, 2788（その他の要素）"
+  },
+  "judges": "9人。GOE と構成点は最高と最低を除いた平均（トリムド・ミーン）"
+}

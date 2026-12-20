@@ -787,7 +787,7 @@ function enterReplay(opt = {}) {
   const ch = $('#chips'); ch.innerHTML = '';
   lastRec.forEach((r, i) => { const b = mk('button', 'chip' + (r.result.fall ? ' fall' : ''), `<i>${i + 1}</i><span>${shortName(r.el.name)}</span>`); b.onclick = () => { A.play('click'); rpFrom(i); }; ch.append(b); });
   const log = $('#chat-log'); log.innerHTML = '';
-  addMsg('ai', '気になる技があれば聞いてね');
+  addMsg('ai', AI?.runtime?.local ? '気になる技があれば聞いてね（学習した AI がこの PC で答えます。10 秒ほどかかります）' : '気になる技があれば聞いてね');
   renderGStat();
   if (opt.still != null) { const r = lastRec[opt.still]; rp.token++; rp.playing = false; rpSetCur(opt.still); renderPane(opt.tab || 'judge', opt.still, { instant: true, startAfter: !!opt.startAfter }); S.playElement(r.type, { success: r.result.success, fall: r.result.fall, seed: r.seed }, 0); return; }
   rpFrom(0);
@@ -801,12 +801,35 @@ function rpSetCur(k) {
   $('#rp-watch').innerHTML = `<h3>${k + 1}. ${r.el.name}<b class="pt ${row.total < r.el.bv * .85 ? 'neg' : ''}">${fmt(row.total)}</b></h3>
     <div class="wchips">${wpFor(r.el).slice(0, 2).map(t => `<span class="wchip">${chipTxt(t)}</span>`).join('')}</div>
     <p class="one"><span class="rchip ${rchipCls(row, r.result)}">${rchipTxt(row, r.result)}</span> 基礎点 ${fmt(row.bv)} → <b>${fmt(row.total)}</b></p>
+    ${coachHtml(r)}
     <div class="rrow"><details><summary>くわしく</summary><p>${full}</p></details><button class="btn small ideal${bad ? ' pulse' : ''}" id="rp-ideal">成功例を見る</button></div>`;
   $('#measure').hidden = true; rp.jtok++;
   // 技のあいだは、ジャッジ席も伏せた札にもどす
   if (rp.tab === 'judge') holdJudge();
   else if (rp.tab === 'cmp') { $('#cbox').innerHTML = '<p class="idle">技を見ています…</p>'; $('#cevi').innerHTML = ''; }
   else if (rp.tab === 'guess') { $('#gbox').innerHTML = '<p class="idle">技を見ています…</p>'; $('#g-next').hidden = true; }
+}
+// 学習した A（Adaption で学習・Mac で事前に生成）のコーチのひとこと。なければ出さない
+// この PC で A が動いていれば、その技の本当の結果（出来栄え・スタミナ）でその場で聞き直して差しかえる
+function coachHtml(r) {
+  let t = null; try { t = AI?.coachLine?.(r.el, r.result, r.grade || 'good'); } catch (e) {}
+  const live = !!AI?.runtime?.local;
+  if (live) coachLiveFor(r);
+  if (!t && !live) return '';
+  return `<p class="coach"><span class="cwho">コーチ（学習した AI${live ? '・考え中…' : ''}）</span><span class="ct">${escH(t || '')}</span></p>`;
+}
+const escH = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const coachCache = new Map();
+async function coachLiveFor(r) {
+  const key = r;
+  let p = coachCache.get(key);
+  if (!p) { p = AI.coachLive(r.el, r.result, r.grade || 'good').catch(() => null); coachCache.set(key, p); }
+  const t = await p;
+  if (lastRec[rp.idx] !== r || current !== 'replay') return;
+  const box = $('#rp-watch .coach'); if (!box) return;
+  box.querySelector('.cwho').textContent = t ? 'コーチ（学習した AI・その場で生成）' : 'コーチ（学習した AI）';
+  if (t) box.querySelector('.ct').textContent = t;
+  else if (!box.querySelector('.ct').textContent) box.remove();
 }
 function holdJudge() { $('#jevi').innerHTML = ''; LU.showJudge($('#jbox'), { judges: Array(9).fill(0), lo: -1, hi: -1, goe: 0, features: [], sample: false }, { hold: true }); }
 
@@ -935,7 +958,8 @@ async function ask(q) {
   addMsg('me', q); $('#chat-input').value = ''; A.play('click');
   const m = addMsg('ai', ''); m.classList.add('typing'); m.textContent = '…';
   const ctx = chatContext(); let ans = null, cites = [], sample = false;
-  try { if (AI?.askQuestion) ans = await withTimeoutNull(AI.askQuestion(q, ctx), 12000); } catch (e) { console.warn('ask', e); }
+  const live = !!AI?.runtime?.local; if (live) m.textContent = '学習した AI が考え中…';
+  try { if (AI?.askQuestion) ans = await withTimeoutNull(AI.askQuestion(q, ctx), live ? 60000 : 12000); } catch (e) { console.warn('ask', e); }
   if (!ans || typeof ans !== 'string') ans = askFallback(q, ctx);
   try { const c = await withTimeoutNull(LD.cite(q, { answer: ans, el: ctx.el }, AI), 4000); if (c?.text) { ans = c.text; cites = c.cites; } } catch (e) { console.warn('cite', e); }
   ans = String(ans).replace(/\s*\[K\d+\]/g, '');

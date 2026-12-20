@@ -326,6 +326,42 @@ for (const [t, cats] of Object.entries(SCENE_CAT)) for (const k of kb.filter((x)
   for (const el of ELEMENTS.filter((e) => e.type === t).slice(0, 2)) coachTrivia.push([`【コーチ】豆知識／場面: ${el.name}（${el.id}）の前`, `${QR.pick(TRIVIA_OPEN)}${stripEnd(k.fact_ja)}。[${k.id}]${k.confidence === '要確認' ? '（要確認）' : ''}`]);
 }
 
+// ---- 本物のペアの得意技（実名なし。学習用 26 大会の採点表から計算）----
+// 例：「本物の大会には、ツイストで出来栄え平均 +2.6 を取るペアもおるで」。チーム番号・名前・大会名は出さない
+const teamType = {};
+for (const r of elemRows) { if (!isTrain(r.ev)) continue; const t = TYPE_OF(r.code), k = `${r.team}|${t}`; const o = (teamType[k] ||= { team: r.team, t, lv: [], fall: 0 }); o.lv.push(r.level); if (r.flags.has('F')) o.fall++; }
+const typeAvg = {}; for (const o of Object.values(teamType)) { const a = (typeAvg[o.t] ||= []); a.push(...o.lv); }
+const PAIR_FACTS = [];
+const TYPE_WHY = {
+  twist: '高さとキャッチのきれいさで加点を重ねとるんやろな [K079]', throw: '投げの距離と高さ、着氷のあとの流れで加点を取っとるんやろな [K081]',
+  lift: '腕が伸びて安定して、降りるまでスピードを保てとるんやろな [K078]', jump: '2 人のそろいがええんやろな。ペアのジャンプはそろいが最初の加点項目や [K139]',
+  deathspiral: '女の人の姿勢の低さと速さを保てとるんやろな [K083]', step: '2 人が離れんと、曲に合わせて氷を大きく使えとるんやろな [K084]',
+  spin: '2 人の軸と速さがそろっとるんやろな [K082]', choreo: '曲との合い方と 2 人のそろいで加点を取っとるんやろな [K085]',
+};
+for (const t of Object.keys(TYPE_WHY)) {
+  const all = typeAvg[t]; if (!all) continue; const m = mean(all);
+  const top = Object.values(teamType).filter((o) => o.t === t && o.lv.length >= 6).map((o) => ({ ...o, avg: mean(o.lv) })).sort((a, b) => b.avg - a.avg).slice(0, 4);
+  for (const o of top) PAIR_FACTS.push({ t, n: o.lv.length, avg: o.avg, m, fallPct: Math.round(100 * o.fall / o.lv.length) });
+}
+// 転倒が少ないペア（全要素 40 本以上）
+const teamAll = {}; for (const r of elemRows) { if (!isTrain(r.ev)) continue; const o = (teamAll[r.team] ||= { n: 0, fall: 0 }); o.n++; if (r.flags.has('F')) o.fall++; }
+const allFallPct = 100 * elemRows.filter((r) => isTrain(r.ev) && r.flags.has('F')).length / elemRows.filter((r) => isTrain(r.ev)).length;
+const steady = Object.values(teamAll).filter((o) => o.n >= 40).sort((a, b) => a.fall / a.n - b.fall / b.n).slice(0, 3);
+const PR = mk(95);
+const pairLine = (f) => `${PR.pick(['本物の大会には、', '本物にはな、', 'ちなみに本物では、'])}${TYPE_JA[f.t]}で出来栄えが平均 ${sgn1(f.avg)}（${f.n} 本）を取るペアもおるで。全体の平均は ${sgn1(f.m)} やから、かなり上や。${TYPE_WHY[f.t]}。`;
+const coachPairs = [];
+for (const f of PAIR_FACTS) {
+  const els = ELEMENTS.filter((e) => e.type === f.t);
+  coachPairs.push([`【コーチ】本物のペアの話／技: ${TYPE_JA[f.t]}／平均 ${sgn1(f.avg)}`, pairLine(f)]);
+  coachPairs.push([`【コーチ】質問／${TYPE_JA[f.t]}が得意なペアっているの？（平均 ${sgn1(f.avg)} の例）`, pairLine(f) + 'ただ、どのペアかは言わへんことにしとるんや。']);
+  for (const e of els.slice(0, 2)) coachPairs.push([`【コーチ】豆知識／場面: ${e.name}（${e.id}）の前／本物の得意なペア: 平均 ${sgn1(f.avg)}`, pairLine(f)]);
+}
+for (const o of steady) {
+  const pct = (100 * o.fall / o.n).toFixed(1), line = `本物には、${o.n} 本の要素で転倒がたった ${pct}% のペアもおるで。全体は ${allFallPct.toFixed(1)}% や。転ばへんことは、構成点の上限を守ることにもつながるんや [K034]。`;
+  coachPairs.push([`【コーチ】本物のペアの話／転倒の少なさ: ${pct}%`, line]);
+  coachPairs.push([`【コーチ】質問／ミスの少ないペアっているの？（転倒 ${pct}% の例）`, line + 'どのペアかは言わへんで。']);
+}
+
 // ---- ひとこと（楽しみ方・メタな話）----
 const WP_ANY = (R) => R.pick(G.watchPoints(R.pick(ELEMENTS)));
 const META = [
@@ -411,7 +447,7 @@ const trainFiles = {
   'comp_score.csv': compTrain,
   'live_game.csv': liveGame, 'live_real.csv': liveReal,
   'coach_comp.csv': dedupe([...coachCompGame, ...coachCompReal]), 'coach_replay.csv': coachReplay, 'coach_real.csv': coachReal,
-  'coach_qa.csv': dedupe([...coachQa, ...coachRefuse]), 'coach_trivia.csv': dedupe(coachTrivia), 'coach_meta.csv': coachMeta,
+  'coach_qa.csv': dedupe([...coachQa, ...coachRefuse]), 'coach_trivia.csv': dedupe(coachTrivia), 'coach_meta.csv': coachMeta, 'coach_pairs.csv': dedupe(coachPairs),
 };
 const evalRows = [...compEval, ...liveEval, ...coachQaEval, ...coachReplayEval];
 

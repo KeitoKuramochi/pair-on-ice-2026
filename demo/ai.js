@@ -24,7 +24,7 @@ async function api(path, body, { raw = false, timeout = 10000 } = {}) {
 }
 
 // 実際にモデルを使えているかの目安（画面のバッジ用）。最後に成功した経路を持つ
-export const status = { ask: 'rule', pcs: 'rule', commentary: 'rule', advice: 'rule', live: 'rule', judge: 'rule', youcam: 'mock' };
+export const status = { ask: 'rule', pcs: 'rule', commentary: 'rule', advice: 'rule', live: 'rule', judge: 'rule', youcam: 'mock' };   // live は 'modelA'（事前生成の A）も
 
 // ---------- 質問タイム ----------
 // context = { el, row, result, scores }（いま見ている技と採点表。どれも省略可）
@@ -51,8 +51,11 @@ function ruleAnswer(q, c = {}) {
 }
 
 export async function askQuestion(question, context) {
-  const j = await api('/api/ask', { question: String(question).slice(0, 400), context: contextText(context) }, { timeout: TIMEOUT_MS.ask });
-  if (j && j.text) { status.ask = 'adaption'; return j.text; }
+  let q = String(question).slice(0, 400);
+  // A は質問の文だけを見るので、「この技」は技の名前に置きかえる
+  if (context?.el) q = q.replace(/(この|いまの|今の)(技|ジャンプ|リフト|要素)/g, context.el.name);
+  const j = await api('/api/ask', { question: q, context: contextText(context) }, { timeout: runtime.local ? 60000 : TIMEOUT_MS.ask });
+  if (j && j.text) { status.ask = j.source === 'local' ? 'modelA' : 'adaption'; return j.text; }
   status.ask = 'rule';
   return ruleAnswer(question, context);
 }
@@ -106,15 +109,54 @@ for (const el of ELEMENTS) {
 function programEls(program) {
   return program.map((p) => (typeof p === 'string' ? ELEMENTS.find((e) => e.id === p) : p)).filter(Boolean);
 }
-// 同期・遅延ゼロ。位置（冒頭・最後）も反映した実況をルールベースで返す
+// ---------- 学習したモデル A の答え（Mac で事前に生成した demo/model_A_lines.json）----------
+// サーバーも鍵もなしで、学習した A の実況とコーチ（関西弁）が出る。ファイルがなければルールベース。
+// 形: { live: {elId: {kind: [1〜7 番目の行]}}, coach: {elId: {kind: {grade: 行}}} }
+export let modelA = null;
+export const modelAReady = fetch(new URL('./model_A_lines.json', import.meta.url))
+  .then((r) => (r.ok ? r.json() : null)).then((j) => { modelA = j; return j; }).catch(() => null);
+
+// この PC で学習した A が動いているか（python model/serve.py ＋ node server.mjs）。動いていれば質問とコーチをその場で A に聞く
+export const runtime = { local: false, device: null };
+export const runtimeReady = api('/api/status', {}, { timeout: 2500 }).then((j) => {
+  if (j && j.local) { runtime.local = true; runtime.device = j.device; }
+  return runtime;
+});
+
+// 学習データ（dataset_v4）と同じ形のコーチの問い
+const KIND_COACH = { perfect: '成功（加点大）', good: '成功', wobble: '乱れ', fall: '転倒' };
+export function coachPrompt(el, result, grade = 'good') {
+  const st = Math.round(Math.min(100, (result.staminaAfter ?? 100) + el.stamina * (result.fall ? 1.3 : 1)));
+  const goe = Math.round(result.goe ?? 0);
+  return `【コーチ】リプレイ／要素: ${el.id}（${el.name}）／結果: ${KIND_COACH[G.liveKind(result)]}／出来栄え: ${goe >= 0 ? '+' : ''}${goe}／タイミング: ${G.GRADE_JA[grade] || G.GRADE_JA.good}／スタミナ: ${st}`;
+}
+// その場で A に聞くコーチ（この PC で動いているときだけ）。だめなら null
+export async function coachLive(el, result, grade = 'good') {
+  if (!runtime.local) return null;
+  const j = await api('/api/coach', { prompt: coachPrompt(el, result, grade) }, { timeout: 60000 });
+  return j && j.text && j.text.length >= 8 ? j.text : null;
+}
+
+// 見直しの画面に出すコーチのひとこと（学習した A）。なければ null
+export function coachLine(el, result, grade = 'good') {
+  const c = modelA?.coach?.[el.id]?.[G.liveKind(result)];
+  return (c && (c[grade] || c.good)) || null;
+}
+
+// 同期・遅延ゼロ。学習した A の実況（何番目かも合わせる）があればそれ、なければルールベース
 export function liveLinesNow(program) {
   const els = programEls(program), out = {};
+  let n = 0;
   els.forEach((el, i) => {
     out[el.id] = {};
     for (const kind of Object.keys(G.KIND_RESULT)) {
+      const m = modelA?.live?.[el.id]?.[kind];
+      const line = m && m[i === els.length - 1 ? m.length - 1 : Math.min(i, m.length - 2)];   // 最後の技は「最後の要素」の行
+      if (line) { out[el.id][kind] = [line]; n++; continue; }
       out[el.id][kind] = [0, 1, 2].map((v) => G.liveCall(el, G.KIND_RESULT[kind], { index: i, total: els.length, stamina: 100, combo: 0, variant: v }));
     }
   });
+  if (n) status.live = 'modelA';
   return out;
 }
 
