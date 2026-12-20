@@ -435,21 +435,24 @@ $('#rb-ask').onsubmit = e => { e.preventDefault(); const q = $('#rb-q').value; $
 createLesson({ $, S, A, goto, els: ELEMENTS, notes: notesBook, speak: t => speak(t), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
 // 3D のホワイトボードとコーチの頭の位置に、HTML を合わせる
 let roomRaf = 0;
-function roomSync() {
+// 吹き出しやボードの位置はコーチの頭に合わせるが、カメラの揺れで動かないよう、
+// 画面に入ってカメラが落ち着くまで（約 1.5 秒）と、ウィンドウの大きさが変わったときだけ合わせる
+function roomSync(dur = 1500) {
   cancelAnimationFrame(roomRaf);
-  const el = $('#s-builder');
+  const el = $('#s-builder'), t0 = performance.now();
   const tick = () => {
     if (current !== 'builder') return;
     const L = S.call('roomLayout');
     if (L) {
       el.style.setProperty('--bx', L.board.x + 'px'); el.style.setProperty('--by', L.board.y + 'px');
       el.style.setProperty('--bw', L.board.w + 'px'); el.style.setProperty('--bh', L.board.h + 'px');
-      if (L.head) { el.style.setProperty('--hx', L.head.x + 'px'); el.style.setProperty('--hy', L.head.y + 'px'); }
+      if (L.head) { el.style.setProperty('--hx', Math.round(L.head.x) + 'px'); el.style.setProperty('--hy', Math.round(L.head.y) + 'px'); }
     }
-    roomRaf = requestAnimationFrame(tick);
+    if (performance.now() - t0 < dur) roomRaf = requestAnimationFrame(tick);
   };
   tick();
 }
+addEventListener('resize', () => { if (current === 'builder') roomSync(400); });
 
 /* ============================ 実況・解説の共通部品 ============================ */
 const WP_FALLBACK = {
@@ -489,7 +492,7 @@ function liveText(el, r, ctx) {
   try { const t = G.liveCall?.(el, r, ctx); if (t) return shortSent(t, 34); } catch (e) {}
   return r.fall ? `${el.name}、転倒！ここは痛い減点です。` : r.goe >= 2 ? `${el.name}、見事に決めました！出来栄えも素晴らしい！` : r.success ? `${el.name}、着氷！` : `${el.name}、なんとかこらえました…`;
 }
-let voiceOn = !!save.voice;
+let voiceOn = save.voice !== false;   // 声は最初からオン（自分で切ったときだけオフ）
 const voiceBtn = $('#btn-voice');
 const renderVoice = () => { voiceBtn.textContent = '声 ' + (voiceOn ? 'ON' : 'OFF'); voiceBtn.classList.toggle('on', voiceOn); };
 renderVoice();
