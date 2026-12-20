@@ -302,7 +302,6 @@ let ackKey = '';             // コーチの「このまま」を選んだ構成
 // ショートは 7 種類を 1 つずつ（Rule 620）。枠に種類の名前が付いているので、決まりが形でわかる。
 // ショートで使えない技（SP 外）は出さない
 let bStep = 'pick', openType = null;
-const DIFF = [['やさしい', ['2', '1']], ['ふつう', ['3']], ['攻める', ['4']]];   // レベルの代わりに見せる 3 段
 const ROT = { '2': 'ダブル', '3': 'トリプル' };
 const famVars = f => f.vars.map(v => elById(v[0]));
 const lockOf = id => UNLOCKS.find(u => (u.ids || [u.id]).includes(id));
@@ -310,8 +309,7 @@ const typeAt = t => slots.findIndex(id => id && elById(id).type === t);
 // 難しさの選択肢: [{ label, el, locked }]
 function choices(f) {
   if (f.vars.length < 2) return [];
-  if (f.vlab === 'レベル') return DIFF.map(([label, lv]) => { const vs = lv.map(n => f.vars.find(v => v[2] === n)).filter(Boolean); const open = vs.find(v => !isLocked(v[0])); const v = open || vs[0]; return v && { label, el: elById(v[0]), locked: !open, lv }; }).filter(Boolean);
-  return f.vars.map(v => ({ label: ROT[v[2]] || v[2], el: elById(v[0]), locked: isLocked(v[0]), lv: [v[2]] }));
+  return f.vars.map(v => ({ label: f.vlab === 'レベル' ? `レベル${v[2]}` : ROT[v[2]] || v[2], el: elById(v[0]), locked: isLocked(v[0]), lv: [v[2]] }));
 }
 const diffLabel = e => { const f = famById(e.id), c = choices(f).find(x => x.lv.includes(famVar(e)[2])); return c ? c.label : ''; };
 const famVar = e => famById(e.id).vars.find(v => v[0] === e.id);
@@ -336,7 +334,7 @@ function setPick(id) {
 function optCard(f) {
   const cur = slots.map(elById).find(x => x && famById(x.id) === f);
   const ch = choices(f), allLock = famVars(f).every(e => isLocked(e.id));
-  const base = cur || (ch.find(c => !c.locked && c.label === 'ふつう') || ch.find(c => !c.locked) || {}).el || famVars(f).find(e => !isLocked(e.id)) || famVars(f)[0];
+  const base = cur || ([...ch].reverse().find(c => !c.locked) || {}).el || famVars(f).find(e => !isLocked(e.id)) || famVars(f)[0];
   const c = mk('div', 'opt' + (cur ? ' on' : '') + (allLock ? ' locked' : '') + (f.sp ? '' : ' nosp'),
     `<div class="otop"><b>${f.label}</b>${f.sp ? '' : '<span class="spng" title="ショートでは使えない">SP 外</span>'}<button class="q" type="button" aria-label="${f.label}をくわしく見る">?</button></div>
      ${allLock ? `<p class="ecnd">${condText(lockOf(famVars(f)[0].id))}で使える</p>`

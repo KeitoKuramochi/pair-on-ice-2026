@@ -151,7 +151,7 @@ export function createCoachRoom(o) {
   // ---- 場面ごとのせりふ ----
   function next() {
     const l = cur(), n = o.size - l.length, ev = evaluate(l);
-    if (!l.length) return say(`ほな作戦立てよか。${REAL}${spLine()}。\n左の 7 つの枠を上から押して、技を 1 つずつ選んでな。難しさは「やさしい・ふつう・攻める」で選べる。迷ったら「おすすめの構成」でもええ。`,
+    if (!l.length) return say(`ほな作戦立てよか。${REAL}${spLine()}。\n左の 7 つの枠を上から押して、技を 1 つずつ選んでな。ツイストやスピンなどは<b>レベル 1〜4</b>、ジャンプとスローは<b>ダブルかトリプル</b>を選ぶ。最初はレベル 2 まで、遊ぶと上のレベルが使えるようになる。迷ったら「おすすめの構成」でもええ。`,
       { point: true, actions: [{ label: 'おすすめを見せて', fn: rec }, { label: 'まず何から選ぶ？', fn: firstPick }] });
     if (problems(l).length) return stop(problems(l));
     if (n > 0) {
