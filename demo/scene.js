@@ -694,7 +694,7 @@ export function createScene(canvas) {
     _step(dt = 1 / 60) { update(dt); },
     _render: render,
     _dbgCam(c) { dbg.cam = c; },
-    _world: world, _judge: judge
+    _world: world, _judge: judge,
     _info() { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures }; },
   };
   return api;
