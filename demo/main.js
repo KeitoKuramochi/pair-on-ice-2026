@@ -332,12 +332,9 @@ function setPick(id) {
   CR.onAdd(e, old ? { replaced: old } : undefined);
 }
 // 体力バーの下のひとこと。60・40・20 を切るごとに成功率が下がる
-function zoneHint(left, n) {
-  const z = D.staminaZone(left), pc = f => Math.round((1 - f) * 100), used = 100 - left;
-  const rule = `体力を <b class="z1">40</b>・<b class="z2">60</b>・<b class="z3">80</b> より多く使うと、そのあとの技の成功率が下がる（${D.STAMINA_ZONES.slice(1).map(x => `−${pc(x.f)}%`).join('・')}）`;
-  if (!n || z.f === 1) return rule;
-  const lo = 100 - D.STAMINA_ZONES[D.STAMINA_ZONES.indexOf(z) - 1].min;
-  return `${n >= PROGRAM_SIZE ? '7 つで' : 'ここまでで'}体力を ${used} 使う。${lo} を超えたあとの技は<b class="${used > 80 ? 'z3' : used > 60 ? 'z2' : 'z1'}">成功率 −${pc(z.f)}%</b>。${used > 80 ? 'どこかのレベルを下げよう。' : ''}<br>${rule}`;
+function zoneHint() {
+  const pc = f => Math.round((1 - f) * 100);
+  return `体力を <b class="z1">40</b>・<b class="z2">60</b>・<b class="z3">80</b> より多く使うと、そのあとの技の成功率が下がる（${D.STAMINA_ZONES.slice(1).map(x => `−${pc(x.f)}%`).join('・')}）`;
 }
 // 技を選ぶ基準になる 3 つの数字
 const stLine = e => `<span>基礎点 <b>${e.bv.toFixed(2)}</b></span><span>成功率 <b>${Math.round(e.rate * 100)}</b>%</span><span>体力 <b>${e.stamina}</b></span>`;
@@ -762,10 +759,22 @@ async function startPerformance() {
   if (id !== runId) return;
   await sleep(300);
   A.stopBGM(); A.stopGlide(); hideCap('cap-p'); forceResume();
+  await bowScene(id); if (id !== runId) return;
   lastLog = log; lastRec = rec; progressed = false; lastScores = G.computeScores(log);
   enterReplay();
 }
 
+// 演技のあと: 審判と客席にお辞儀。客席からぬいぐるみや花束が投げ込まれる（タップで飛ばせる）
+async function bowScene(id) {
+  if (!S.has('bow')) return;
+  A.play('applause_long'); S.call('crowd', 1);
+  caption('cap-p', '演技終了！ 審判と客席にお辞儀');
+  let skip; const skipped = new Promise(r => { skip = r; });
+  tapHandler = () => skip();
+  const t = setTimeout(() => { if (id === runId) caption('cap-p', '客席からぬいぐるみや花束が投げ込まれる。本物の試合でも、演技のあとによく見られる光景'); }, 2600);
+  await Promise.race([withTimeout(S.call('bow'), 10000), skipped]);
+  clearTimeout(t); tapHandler = null; hideCap('cap-p');
+}
 function showBanner(el, tag) {
   const b = $('#banner'); b.classList.remove('on');
   $('#bn-type').textContent = `${tag}  /  ${tmeta(el.type).label}`; $('#bn-name').textContent = el.name;
@@ -1208,6 +1217,7 @@ function fakeRun() {
   else if (h === 'watch') startWatch();
   else if (h === 'perform') { restoreSlots(); autoFill(true); program = slots.map(elById); startPerformance(); }
   else if (h === 'replay') { fakeRun(); enterReplay(); }
+  else if (h === 'bow') { (async () => { goto('perform'); S.setPair('player'); S.setCamera('broadcast'); S.reset(); await S.glide(2.5); await bowScene(++runId); })(); }
   else if (h === 'judge') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'cmp') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'cmp', startAfter: true }); }
   else if (h === 'guess') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'guess' }); }
