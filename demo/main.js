@@ -656,6 +656,7 @@ const gnow = () => rnow() - pausedTotal - (paused ? rnow() - pauseStart : 0);
 const waitResume = async () => { while (paused) await sleep(60); };
 const TYPE_SOUND = { jump: 'jump', throw: 'jump', twist: 'jump', lift: 'jump', spin: 'spin', deathspiral: 'spin', step: 'move' };
 
+addEventListener('keydown', e => { if (e.shiftKey && (e.key === 'S' || e.key === 's') && current === 'perform') { e.preventDefault(); skipToBow(); } });
 function onTap() { if (current !== 'perform' || paused) return; tapHandler?.(gnow()); }
 $('#s-perform').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; onTap(); });
 const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('camera'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
@@ -774,6 +775,19 @@ async function bowScene(id) {
   const t = setTimeout(() => { if (id === runId) caption('cap-p', '客席からぬいぐるみや花束が投げ込まれる。本物の試合でも、演技のあとによく見られる光景'); }, 2600);
   await Promise.race([withTimeout(S.call('bow'), 10000), skipped]);
   clearTimeout(t); tapHandler = null; hideCap('cap-p');
+}
+// 試すとき用: 滑るパートを飛ばして、お辞儀の場面へ（演技中に Shift+S、または URL の #bow）
+async function skipToBow(fresh = false) {
+  if (!fresh && current !== 'perform') return;
+  const id = ++runId; tapHandler = null;
+  ['#banner', '#qte', '#lane'].forEach(s => $(s).classList.remove('on'));
+  A.stopBGM(); A.stopGlide(); hideCap('cap-p'); forceResume();
+  if (!fresh) { fakeRun(true); S.reset(); }
+  const tes = lastLog.elements.reduce((a, x) => a + (x.result.total || 0), 0);
+  $('#hud-prog').textContent = `${program.length} / ${program.length}`; $('#tes').textContent = fmt(tes); setStamina(lastLog.elements.at(-1)?.result.staminaAfter ?? 100);
+  await S.glide(1.5); if (id !== runId) return;
+  await bowScene(id); if (id !== runId) return;
+  enterReplay();
 }
 function showBanner(el, tag) {
   const b = $('#banner'); b.classList.remove('on');
@@ -1202,9 +1216,8 @@ window.__game = { goto };
   if (['perform', 'replay', 'reveal'].includes(current) && S.has('getPlayerScreenPos')) { try { p = sceneApi.getPlayerScreenPos(); } catch (e) { p = null; } }
   if (p && p.visible && isFinite(p.x) && isFinite(p.y)) { tg.hidden = false; tg.style.transform = `translate(${p.x}px,${p.y - 6}px) translate(-50%,-100%)`; } else tg.hidden = true;
 })();
-function fakeRun() {
-  restoreSlots(); if (slots.filter(Boolean).length < PROGRAM_SIZE) autoFill(true);
-  program = slots.map(elById); const log = { elements: [], beatErrorsMs: [60, 90, 200, 40, 310, 20], stops: 0 }; lastRec = []; let st = 100;
+function fakeRun(keep = false) {
+  if (!keep || !program.length) { restoreSlots(); if (slots.filter(Boolean).length < PROGRAM_SIZE) autoFill(true); program = slots.map(elById); } const log = { elements: [], beatErrorsMs: [60, 90, 200, 40, 310, 20], stops: 0 }; lastRec = []; let st = 100;
   program.forEach((el, i) => { const result = G.resolveElement(el, { grade: ['perfect', 'good', 'great'][i % 3], stamina: st }); st = result.staminaAfter ?? st - el.stamina; log.elements.push({ el, result }); if (result.fall) log.stops++; lastRec.push({ type: el.type, el, result, seed: 7 + i }); });
   lastLog = log; lastScores = G.computeScores(log); progressed = false;
 }
@@ -1217,7 +1230,7 @@ function fakeRun() {
   else if (h === 'watch') startWatch();
   else if (h === 'perform') { restoreSlots(); autoFill(true); program = slots.map(elById); startPerformance(); }
   else if (h === 'replay') { fakeRun(); enterReplay(); }
-  else if (h === 'bow') { (async () => { goto('perform'); S.setPair('player'); S.setCamera('broadcast'); S.reset(); await S.glide(2.5); await bowScene(++runId); })(); }
+  else if (h === 'bow') { fakeRun(); goto('perform'); S.setPair('player'); S.setCamera('broadcast'); S.reset(); skipToBow(true); }
   else if (h === 'judge') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'cmp') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'cmp', startAfter: true }); }
   else if (h === 'guess') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'guess' }); }
