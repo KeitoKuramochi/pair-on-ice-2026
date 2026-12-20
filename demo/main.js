@@ -226,7 +226,7 @@ $('#btn-role-skip').onclick = () => { A.play('click'); roleDone(); openBuilder()
 
 /* ============================ 保存・解放・バッジ ============================ */
 const SAVE_KEY = 'pairOnIce.v1';
-const blankSave = () => ({ plays: 0, bestTotal: 0, bestTES: 0, bestPCS: 0, perfectCount: 0, noFallRuns: 0, unlocked: [], badges: [], lastProgram: [], voice: false });
+const blankSave = () => ({ plays: 0, bestTotal: 0, bestTES: 0, bestPCS: 0, perfectCount: 0, noFallRuns: 0, unlocked: [], badges: [], lastProgram: [] });
 let save = blankSave();
 try { save = Object.assign(blankSave(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 初回 */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
@@ -492,11 +492,11 @@ function liveText(el, r, ctx) {
   try { const t = G.liveCall?.(el, r, ctx); if (t) return shortSent(t, 34); } catch (e) {}
   return r.fall ? `${el.name}、転倒！ここは痛い減点です。` : r.goe >= 2 ? `${el.name}、見事に決めました！出来栄えも素晴らしい！` : r.success ? `${el.name}、着氷！` : `${el.name}、なんとかこらえました…`;
 }
-let voiceOn = save.voice !== false;   // 声は最初からオン（自分で切ったときだけオフ）
+let voiceOn = !save.voiceOff;   // 声は最初からオン（自分で切ったときだけオフ。古い save.voice は見ない）
 const voiceBtn = $('#btn-voice');
 const renderVoice = () => { voiceBtn.textContent = '声 ' + (voiceOn ? 'ON' : 'OFF'); voiceBtn.classList.toggle('on', voiceOn); };
 renderVoice();
-voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voice = voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
+voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voiceOff = !voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
 function speak(t) {
   if (!voiceOn || !('speechSynthesis' in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.08; u.pitch = 1.05; const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
