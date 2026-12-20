@@ -6,7 +6,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { DIMS as D, makeFaceCanvas } from './rig.js';
 
-const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: './models/coach.glb' };
+// ?coach=ai で Tripo で作ったコーチを試せる
+export const AI_COACH = typeof location !== 'undefined' && /[?&]coach=ai\b/.test(location.search);
+const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: AI_COACH ? './models/coach_ai.glb' : './models/coach.glb' };
 let _loading = null;
 export function loadBodies() {
   if (_loading) return _loading;
