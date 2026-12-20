@@ -488,8 +488,9 @@ const WP_FALLBACK = {
   step: ['足さばきの細かさ', '2人の動きのそろい', '氷に残るスピード'],
 };
 const shortSent = (t, n = 40) => { t = String(t || '').split(/(?<=[。！？!?])/)[0].trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-const chipTxt = t => { t = String(t || '').replace(/[（(][^）)]*[）)]/g, '').trim(); return t.length > 20 ? t.slice(0, 19) + '…' : t; };
 const wpFor = el => { try { const r = G.watchPoints?.(el); if (Array.isArray(r) && r.length) return r; } catch (e) {} return WP_FALLBACK[el.type] || ['着氷の安定', '2人のそろい']; };
+// 見どころの言葉は作戦室・演技中・見直しで同じにする（観戦ノートの see を使う）
+const seeFor = el => noteFor(el.type)?.see || wpFor(el)[0];
 const explainRowFor = (row, el, r) => {
   try { const t = G.explainRow?.(row, el, r); if (t) return t; } catch (e) {}
   const goe = row.goe;
@@ -568,7 +569,7 @@ async function startWatch() {
     $('#w-type').textContent = `ELEMENT ${i + 1} / ${tmeta(el.type).label}`; $('#w-name').textContent = el.name; $('#w-desc').innerHTML = chipsFor(el, false);
     $('#w-banner').classList.add('on');
     // 先に「見るところ」を 1 つだけ教える（予想は演技を見たあと）
-    const wp0 = wpFor(el)[0];
+    const wp0 = seeFor(el);
     caption('cap-w', 'ここを見よう：' + wp0, true); notesBook().learn(el.type);
     await S.glide(1.2); if (id !== runId) return;
     // 演技
@@ -600,7 +601,7 @@ async function startWatch() {
     $('#predict').hidden = true;
     const ok = choice === looked; picks.push({ el, r, choice, ok }); if (ok) { watchHits++; $('#w-hit').textContent = watchHits; }
     const why = r.fall ? '転倒は大きく減点（出来栄え −5 と減点 −1）'
-      : goe >= 2 ? '加点：' + wp0
+      : goe >= 2 ? `加点：「${wp0}」を審判が評価`
       : goe < 0 ? '減点：着氷や姿勢が乱れた'
       : '大きな乱れなし → ほぼ基礎点どおり';
     const pr = mk('div', 'pr ' + (ok ? 'ok' : 'ng'), `<b>${ok ? '正解！' : '審判はこう見た'}</b><span>${fmt(r.total)} 点（出来栄え ${goe > 0 ? '+' : ''}${Math.round(goe)}）</span><small>${why}</small>`);
@@ -851,7 +852,7 @@ function rpSetCur(k) {
   const r = lastRec[k], row = rowOf(k);
   const bad = r.result.fall || !r.result.success, full = explainRowFor(row, r.el, r.result);
   $('#rp-watch').innerHTML = `<h3>${k + 1}. ${r.el.name}<b class="pt ${row.total < r.el.bv * .85 ? 'neg' : ''}">${fmt(row.total)}</b></h3>
-    <div class="wchips">${wpFor(r.el).slice(0, 2).map(t => `<span class="wchip">${chipTxt(t)}</span>`).join('')}</div>
+    <div class="wchips"><span class="wchip">見どころ：${seeFor(r.el)}</span></div>
     <p class="one"><span class="rchip ${rchipCls(row, r.result)}">${rchipTxt(row, r.result)}</span> 基礎点 ${fmt(row.bv)} → <b>${fmt(row.total)}</b></p>
     ${coachHtml(r)}
     <div class="rrow"><details><summary>くわしく</summary><p>${full}</p></details><button class="btn small ideal${bad ? ' pulse' : ''}" id="rp-ideal">成功例を見る</button></div>`;
@@ -911,7 +912,7 @@ async function renderPane(tab, k, o = {}) {
     const truth = rowOf(k).goe, still = !!(o.instant || dbg.instant);
     await new Promise(resv => {
       rp.guessWait = resv; $('#g-next').hidden = true;
-      const g = LU.showGuess($('#gbox'), { el: r.el, aiGoe: j.goe, truth, sample: j.sample, scoreFn: LD.scoreGuess, snd, instant: still, hint: wpFor(r.el)[0],
+      const g = LU.showGuess($('#gbox'), { el: r.el, aiGoe: j.goe, truth, sample: j.sample, scoreFn: LD.scoreGuess, snd, instant: still, hint: seeFor(r.el),
         onDone: (x) => { rp.gstats.n++; rp.gstats.points += x.points; if (x.hit) rp.gstats.hits++; renderGStat(); const nx = $('#g-next'); nx.hidden = false; nx.textContent = k + 1 < lastRec.length ? 'つぎの技へ' : 'おわる'; if (!o.wait) resv(); } });
       if (still) { const gv = Math.max(-5, Math.min(5, truth - (truth > -5 ? 1 : 0))); g.setGuess(gv); g.reveal(gv); resv(); }
     });

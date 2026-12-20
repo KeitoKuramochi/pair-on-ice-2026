@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { D2R, clamp, lerp, smooth, wrap180, wrapPi, mulberry32 } from './scene/util.js';
 import { NK, mixPose, createSkater } from './scene/rig.js';
-import { createWorld } from './scene/world.js';
+import { createWorld, RR } from './scene/world.js';
 import { createRoom } from './scene/room.js';
 import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
@@ -82,7 +82,7 @@ export function createScene(canvas) {
   const co = { ready: false, talk: 0, point: 0, turn: 0, x: 0, z: 0, yaw: 0, kind: '' };
   const bodiesReady = useBody ? loadBodies().then((t) => {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
-    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true })) co.ready = true;
+    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0x9a9aa8, anime: { smooth: 0.55, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 7, lw: 2.6, ey: -1 } }, recolor: { casualsuit: { color: 0xb4cfec, map: false, rough: 0.75, normal: 0.6 } } })) co.ready = true;
     return t;
   }).catch((e) => { console.warn('bodies', e); return null; }) : Promise.resolve(null);
   let which = 'player';
@@ -308,7 +308,9 @@ export function createScene(canvas) {
     if (mode === 'result' || kcOn) { kind = 'sit'; x = 1.6; z = -8.2; yaw = -8; }
     else if (mode === 'room') { kind = 'stand'; x = room.coach.x; z = room.coach.z; yaw = room.coach.yaw + co.turn; }
     else if (mode === 'select') { kind = 'stand'; x = 1.55; z = 0.55; yaw = -35; }
-    else { kind = 'stand'; x = -3.6; z = -8.6; yaw = 20; }
+    // 演技中: 奥の長辺のボード（氷の端 z=-RR、ボード厚 0.22）の外側に立ち、ボードに手をかけて見守る。
+    // 正面の審判席カメラからは選手の奥に小さく映り、中継カメラにはときどき入る位置
+    else { kind = 'boards'; x = -6.5; z = -(RR + 0.22 + 0.2); yaw = 0; }
     coach.applyPose(coachPose(kind, time, { talk, cheer: cheer && kind !== 'boards', point: mode === 'room' ? co.point : 0 }));
     coach.place(x, z, { yaw, lift: -0.085 });
     coach.look.w = 0.75;
@@ -692,7 +694,7 @@ export function createScene(canvas) {
     _step(dt = 1 / 60) { update(dt); },
     _render: render,
     _dbgCam(c) { dbg.cam = c; },
-    _world: world, _judge: judge,
+    _world: world, _judge: judge
     _info() { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures }; },
   };
   return api;
