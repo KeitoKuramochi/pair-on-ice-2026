@@ -7,8 +7,10 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { DIMS as D, makeFaceCanvas } from './rig.js';
 
 // ?coach=ai で Tripo で作ったコーチを試せる
-export const AI_COACH = typeof location !== 'undefined' && /[?&]coach=ai\b/.test(location.search);
-const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: AI_COACH ? './models/coach_ai.glb' : './models/coach.glb' };
+// 見比べ用: ?coach=_cmp/3_hunyuan のように models/ の中のファイル名でも指定できる（名前に mpfb を含むものは MakeHuman 用の設定）
+const CQ = typeof location !== 'undefined' ? (location.search.match(/[?&]coach=([\w/]+)/) || [])[1] : null;
+export const AI_COACH = !!CQ && !/mpfb/.test(CQ);
+const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: !CQ ? './models/coach.glb' : CQ === 'ai' ? './models/coach_ai.glb' : `./models/${CQ}.glb` };
 let _loading = null;
 export function loadBodies() {
   if (_loading) return _loading;
