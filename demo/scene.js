@@ -50,6 +50,7 @@ export function createScene(canvas) {
   const arenaLights = scene.children.filter((o) => o.isLight);
   const arenaBg = scene.background, arenaFog = scene.fog;
   function showRoom(on) {
+    if (world.snow) world.snow.visible = !on;   // 会場の雪は作戦室には降らせない（コーチの髪の前でちらつく）
     room.group.visible = on; world.group.visible = !on;
     arenaLights.forEach((l) => { l.visible = !on; });
     scene.background = on ? new THREE.Color(0xd9dde6) : arenaBg; scene.fog = on ? null : arenaFog;

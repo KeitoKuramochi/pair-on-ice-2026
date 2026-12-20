@@ -386,7 +386,7 @@ export function createWorld(scene, renderer) {
         vec4 mv=modelViewMatrix*vec4(p,1.0); gl_PointSize=(0.07+aA.w*0.06)*uScale/-mv.z; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: `varying float vA; varying vec3 vC; void main(){ vec2 q=gl_PointCoord-0.5; float d=length(q)*2.0; if(d>1.0) discard; float cross=max(0.0,1.0-abs(q.x)*14.0)+max(0.0,1.0-abs(q.y)*14.0); float a=(pow(1.0-d,2.5)+cross*0.35)*vA; gl_FragColor=vec4(vC*a*1.5,a); }`,
   });
-  const snow = new THREE.Points(snG, snowMat); snow.frustumCulled = false; W.group.add(snow); own(snG); own(snowMat);
+  const snow = new THREE.Points(snG, snowMat); snow.frustumCulled = false; W.group.add(snow); own(snG); own(snowMat); W.snow = snow;
 
   // ---- ライト ----
   const hemi = new THREE.HemisphereLight(0x8fa8ff, 0x1a1030, 0.22); scene.add(hemi);
