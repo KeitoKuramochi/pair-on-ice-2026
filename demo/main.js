@@ -760,9 +760,9 @@ async function startPerformance() {
   if (id !== runId) return;
   await sleep(300);
   A.stopBGM(); A.stopGlide(); hideCap('cap-p'); forceResume();
-  await bowScene(id); if (id !== runId) return;
+  await bowScene(id); if (id !== runId) { fadeTo(0, 300); return; }
   lastLog = log; lastRec = rec; progressed = false; lastScores = G.computeScores(log);
-  enterReplay();
+  enterReplay(); fadeTo(0, 800);
 }
 
 // 演技のあと: 審判と客席にお辞儀。客席からぬいぐるみや花束が投げ込まれる（タップで飛ばせる）
@@ -772,9 +772,21 @@ async function bowScene(id) {
   caption('cap-p', '演技終了！ 審判と客席にお辞儀');
   let skip; const skipped = new Promise(r => { skip = r; });
   tapHandler = () => skip();
-  const t = setTimeout(() => { if (id === runId) caption('cap-p', '客席からぬいぐるみや花束が投げ込まれる。本物の試合でも、演技のあとによく見られる光景'); }, 2600);
-  await Promise.race([withTimeout(S.call('bow'), 10000), skipped]);
-  clearTimeout(t); tapHandler = null; hideCap('cap-p');
+  const ts = [
+    setTimeout(() => { if (id === runId) caption('cap-p', '客席からぬいぐるみや花束が投げ込まれる。本物の試合でも、演技のあとによく見られる光景'); }, 2600),
+    setTimeout(() => { if (id === runId) caption('cap-p', '拍手が鳴りやまない。二人は四方の客席に手を振って応える'); }, 8500),
+    setTimeout(() => { if (id === runId) hideCap('cap-p'); }, 13500),
+  ];
+  await Promise.race([withTimeout(S.call('bow'), 20000), skipped]);
+  ts.forEach(clearTimeout); tapHandler = null;
+  await fadeTo(1, 1100); hideCap('cap-p');
+}
+// 画面全体を黒に（1）/ 黒から戻す（0）
+function fadeTo(v, ms) {
+  let f = $('#fade');
+  if (!f) { f = mk('div', ''); f.id = 'fade'; f.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9000'; document.body.append(f); }
+  f.style.transition = `opacity ${ms}ms ease`; void f.offsetWidth; f.style.opacity = v;
+  return sleep(ms);
 }
 // 試すとき用: 滑るパートを飛ばして、お辞儀の場面へ（演技中に Shift+S、または URL の #bow）
 async function skipToBow(fresh = false) {
@@ -786,8 +798,8 @@ async function skipToBow(fresh = false) {
   const tes = lastLog.elements.reduce((a, x) => a + (x.result.total || 0), 0);
   $('#hud-prog').textContent = `${program.length} / ${program.length}`; $('#tes').textContent = fmt(tes); setStamina(lastLog.elements.at(-1)?.result.staminaAfter ?? 100);
   await S.glide(1.5); if (id !== runId) return;
-  await bowScene(id); if (id !== runId) return;
-  enterReplay();
+  await bowScene(id); if (id !== runId) { fadeTo(0, 300); return; }
+  enterReplay(); fadeTo(0, 800);
 }
 function showBanner(el, tag) {
   const b = $('#banner'); b.classList.remove('on');

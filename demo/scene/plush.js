@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { perimeter } from './world.js';
 import { mulberry32, clamp } from './util.js';
 
-const MAX = 64;
+const MAX = 110;
 const COLORS = [0xf6b8c8, 0xf9e1a8, 0xbfe3f5, 0xd6c3f0, 0xffffff, 0xc9a27e, 0xa8e6c1, 0xf5a7a0];
 
 // くま: 胴・頭・耳 2・手足 4（1 つの形にまとめる。色はインスタンスごと）
@@ -66,7 +66,7 @@ export function createPlush(scene) {
     },
     clear() { items.length = 0; plan = []; bear.count = flower.count = 0; },
     get count() { return items.length; },
-    update(dt) {
+    update(dt, cam) {
       t += dt;
       if (plan.length) { plan = plan.filter(p => { if (p.at <= t && items.length < MAX * 2 - 1) { if (items.filter(x => x.kind === p.kind).length < MAX) throwOne(p.kind); return false; } return true; }); }
       if (!items.length) { bear.count = flower.count = 0; return; }
@@ -88,7 +88,9 @@ export function createPlush(scene) {
         }
         it.x = clamp(it.x, -SLX, SLX);
         const m = it.kind === 'bear' ? bear : flower, i = it.kind === 'bear' ? nb++ : nf++;
-        sc.setScalar(it.s); m4.compose(ax.set(it.x, it.y, it.z), it.rot, sc); m.setMatrixAt(i, m4);
+        // カメラの目の前を横切るものは描かない（画面を大きくふさぐ）
+        const near = cam ? Math.hypot(it.x - cam.position.x, it.y - cam.position.y, it.z - cam.position.z) : 9;
+        sc.setScalar(it.s * clamp((near - 1.6) / 1.2, 0, 1)); m4.compose(ax.set(it.x, it.y, it.z), it.rot, sc); m.setMatrixAt(i, m4);
         if (it.kind === 'bear') m.setColorAt(i, it.color);
       }
       bear.count = nb; flower.count = nf;

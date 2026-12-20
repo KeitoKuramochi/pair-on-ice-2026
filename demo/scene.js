@@ -174,7 +174,7 @@ export function createScene(canvas) {
   // ---- 演技のあとのお辞儀 ----
   // 0〜1.6 秒: すべりながら止まって審判の方（+z）を向く → 1.9〜3.3 秒: お辞儀 → 3.5〜4.6 秒: 反対の客席へ向きを変える
   // → 4.8〜6.2 秒: もう一度お辞儀 → 手を振る。2.6 秒ごろから客席からぬいぐるみが投げ込まれる
-  const BOW = { dur: 7.6, b1: [1.9, 3.3], turn: [3.5, 4.6], b2: [4.8, 6.2], toss: 2.6 };
+  const BOW = { dur: 16, b1: [1.9, 3.3], turn: [3.5, 4.6], b2: [4.8, 6.2], toss: 2.6, toss2: 7.5, toss3: 11.5 };   // 6.2 秒からは余韻: 四方の客席へ手を振る
   const bowAmt = (t, [a, b]) => { const u = (t - a) / (b - a); return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * Math.min(1, u * 1.25)) ** 1.5; };
   function bowState(dt, M, W) {
     const b = running; b.t += dt; const t = b.t;
@@ -189,7 +189,9 @@ export function createScene(canvas) {
     const k = 1 - Math.exp(-dt * 2.2); b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k;
     // 向き: 進行方向 → 0°（審判）→ 180°（反対側）
     const u1 = smooth(t / 1.5), u2 = smooth((t - BOW.turn[0]) / (BOW.turn[1] - BOW.turn[0]));
-    const yawA = b.yaw0 + wrap180(0 - b.yaw0) * u1, yaw = lerp(yawA, 180, u2);
+    const yawA = b.yaw0 + wrap180(0 - b.yaw0) * u1, yaw = lerp(yawA, 180, u2) + 75 * Math.sin(Math.max(0, t - 6.6) * 0.42) * smooth((t - 6.4) / 1.5);
+    // 余韻: ゆっくりすべりながら向きを変える
+    if (t > 6.6) { const a = (t - 6.6) * 0.18; b.tx = b.ox + Math.sin(a) * 1.6; b.tz = b.oz + (1 - Math.cos(a)) * 1.2; } else { b.ox = b.x; b.oz = b.z; }
     const u = Math.max(bowAmt(t, BOW.b1), bowAmt(t, BOW.b2)), wave = smooth((t - 6.3) / 0.5) + smooth((t - 1.2) / 0.4) * (1 - smooth((t - 1.8) / 0.2)) * 0.5;
     const l = leftOf(yaw);
     M.pose.set(bowPose('man', time, u, wave)); W.pose.set(bowPose('woman', time, u, wave));
@@ -197,6 +199,8 @@ export function createScene(canvas) {
     W.x = b.x - l[0] * 0.5; W.z = b.z - l[1] * 0.5; W.wyaw = yaw;
     M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
     if (!b.tossed && t >= BOW.toss) { b.tossed = true; plush.toss(60, 4.5); world.crowd.set(1, 7); world.pulse(0xffd166, 0.8); }
+    if (!b.tossed2 && t >= BOW.toss2) { b.tossed2 = true; plush.toss(40, 4); world.crowd.set(1, 6); }
+    if (!b.tossed3 && t >= BOW.toss3) { b.tossed3 = true; plush.toss(20, 3); world.crowd.set(0.9, 5); world.pulse(0xffa8d8, 0.6); }
     if (!b.done && t >= BOW.dur) { b.done = true; b.job.resolve(); }   // 終わっても次の場面まで、この姿勢で手を振り続ける
   }
 
@@ -426,6 +430,9 @@ export function createScene(canvas) {
       // 審判側（+z）の正面から寄りで撮り、2 回目のお辞儀で引いて、ぬいぐるみが降るリンク全体を見せる
       const e = smooth((c.t - 3.3) / 3.2), bx = running && running.kind === 'bow' ? running.x : mx, bz = running && running.kind === 'bow' ? running.z : mz;
       P.set(bx + Math.sin(c.t * 0.25) * lerp(0.6, 3, e), lerp(1.6, 6.5, e), Math.min(bz + lerp(7.2, 12, e), 13)); Lk.set(bx, lerp(0.55, 0.2, e), bz - lerp(0, 3, e)); fov = lerp(36, 50, e); kp = 3; kl = 4;
+      // 余韻: 二人のまわりをゆっくり回りながら少しずつ寄る
+      const g = smooth((c.t - 6.5) / 3), oa = 0.11 * Math.max(0, c.t - 6.5), R = lerp(9.5, 6.5, smooth((c.t - 9) / 6));
+      if (g > 0) { P.lerp(new THREE.Vector3(bx + Math.sin(oa) * R, lerp(4.2, 2.4, smooth((c.t - 9) / 6)), Math.min(bz + Math.cos(oa) * R, 13)), g); Lk.lerp(new THREE.Vector3(bx, 1.0, bz), g); fov = lerp(fov, 40, g); }
     } else if (c.name === 'kisscry') {
       const e = smooth(c.t / 3.2);
       P.set(Math.sin(c.t * 0.35) * 0.6, 1.5 + 0.05 * Math.sin(c.t * 0.5), -8.2 + lerp(12.5, 10.0, e)); Lk.set(0, 2.55, -8.2); fov = lerp(54, 48, e); kp = 4; kl = 6;
@@ -527,7 +534,7 @@ export function createScene(canvas) {
     tmp.set((man.root.position.x + woman.root.position.x) / 2, 0, (man.root.position.z + woman.root.position.z) / 2);
     const pxScale = (H_ * dprNow) / (2 * Math.tan(camera.fov * D2R / 2));
     world.update(dt, time, camera, tmp, pxScale);
-    plush.update(dt);
+    plush.update(dt, camera);
   }
   // 大型ビジョン用のカメラ（実況の寄り・顔・リプレイ）
   function placeScreenCam(dtR) {
