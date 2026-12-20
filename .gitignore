@@ -19,3 +19,4 @@ node_modules/
 __pycache__/
 model/weights/
 model/.venv
+tools/models/tripo/

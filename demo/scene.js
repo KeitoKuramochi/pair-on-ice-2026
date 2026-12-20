@@ -89,7 +89,7 @@ export function createScene(canvas) {
   function setCoachShirt() { const c = mode === 'lesson' ? COACH_SHIRT.lesson : COACH_SHIRT.room; for (const m of co.shirt) m.color.setHex(c); }
   const bodiesReady = useBody ? loadBodies().then((t) => {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
-    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0x9a9aa8, anime: { smooth: 0.3, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 7, lw: 2.6, ey: -1 } }, recolor: { casualsuit: { color: COACH_SHIRT.room, map: false, rough: 0.75, normal: 0.6 } } })) {
+    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true })) {
       co.ready = true;
       coach.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (/casualsuit/.test(m.name || '')) co.shirt.push(m); });
       setCoachShirt();
@@ -612,7 +612,11 @@ export function createScene(canvas) {
       const px = (x, y, z) => { v.set(x, y, z).project(camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; };
       const b = room.board, a = px(b.x - b.w / 2, b.y + b.h / 2, b.z), c = px(b.x + b.w / 2, b.y - b.h / 2, b.z);
       let head = null;
-      if (co.ready && coach.head) { coach.head.getWorldPosition(v); head = px(v.x, v.y + 0.12, v.z); }
+      if (co.ready && coach.head) {   // 吹き出しの先は、モデルの頭のてっぺんの少し上
+        const hb = coach.body?.bones?.head;
+        if (hb) { hb.getWorldPosition(v); v.y += 0.2 * (coach.body.scale || 1) + 0.04; } else { coach.head.getWorldPosition(v); v.y += 0.12; }
+        head = px(v.x, v.y, v.z);
+      }
       return { board: { x: a.x, y: a.y, w: c.x - a.x, h: c.y - a.y }, head };
     },
     hasCoach() { return co.ready; },
