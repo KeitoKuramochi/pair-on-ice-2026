@@ -2,12 +2,13 @@
 // 口調は関西弁、一人称は「ワイ」。点数の数字はルール（data.js）の値だけを使う。
 // 使い方: const C = createCoachRoom({ ... }); C.open(); C.onAdd(el); C.onRemove(el); C.explain(el); C.ask(q)
 
-import { TYPE_JA, ALL_TYPES, TYPE_ABOUT, WHAT_Q, pct, f2, REAL, GAME, kansai, findTopic, askAIWithTimeout, fallbackAnswer, cleanAnswer } from './coachask.js';
+import { TYPE_JA, TYPE_ABOUT, WHAT_Q, pct, f2, REAL, GAME, kansai, findTopic, askAIWithTimeout, fallbackAnswer, cleanAnswer } from './coachask.js';
 export { kansai };
+import { SP_TYPES } from '../data.js';
 const pick = (a, seed) => a[Math.abs(seed | 0) % a.length];
 
 export function createCoachRoom(o) {
-  // o: { $, els(), slots(), setSlots(ids), size, elById, isLocked, stamFactor, speak, talk(sec), point(sec), askAI(q, ctx), watchPoints(el) }
+  // o: { $, els(), slots(), setSlots(ids), size, elById, isLocked, stamFactor, spJudge(list), ack(), speak, talk(sec), point(sec), askAI(q, ctx), watchPoints(el) }
   const box = o.$('#rb-say'), txt = o.$('#rb-text'), acts = o.$('#rb-acts');
   let seq = 0, lastEl = null, nTalk = 0;
 
@@ -41,62 +42,133 @@ export function createCoachRoom(o) {
   const cur = () => o.slots().map((id) => id && o.elById(id)).filter(Boolean);
   function evaluate(list) {
     let st = 100, exp = 0, bv = 0, risky = [];
+    const j = o.spJudge(list);
     list.forEach((e, i) => {
       const p = Math.min(0.98, e.rate * o.stamFactor(st));
-      exp += e.bv * p; bv += e.bv;
+      const counts = j.items[i]?.status === 'ok';
+      if (counts) { exp += e.bv * p; bv += e.bv; }
       if (st < 40 && e.rate < 0.85) risky.push({ e, i, st });
       st -= e.stamina;
     });
     const types = new Set(list.map((e) => e.type));
-    return { bv, exp, left: Math.max(0, st), rawLeft: st, risky, types, missing: ALL_TYPES.filter((t) => !types.has(t)) };
+    return { bv, exp, left: Math.max(0, st), rawLeft: st, risky, types, missing: j.missing, judge: j };
   }
   // 並べ方: 体力が多いうちに難しい技、後半は安定した技（成功率の低い順に前へ）
   const order = (list) => [...list].sort((a, b) => a.rate - b.rate || b.stamina - a.stamina);
-  function search(score, { oneEach = false } = {}) {
-    const pool = o.els().filter((e) => !o.isLocked(e.id));
-    let best = null, bs = -1e9;
-    for (let t = 0; t < 600; t++) {
-      let pick7;
-      if (oneEach) {
-        pick7 = [];
-        for (const ty of ALL_TYPES) { const c = pool.filter((e) => e.type === ty); if (c.length) pick7.push(c[Math.floor(Math.random() * c.length)]); }
-        const rest = pool.filter((e) => !pick7.includes(e)).sort(() => Math.random() - 0.5);
-        while (pick7.length < o.size && rest.length) pick7.push(rest.pop());
-        pick7 = pick7.slice(0, o.size);
-      } else pick7 = [...pool].sort(() => Math.random() - 0.5).slice(0, o.size);
-      const l = order(pick7), ev = evaluate(l), s = score(ev, l);
-      if (s > bs) { bs = s; best = l; }
+  // ショートで使えて、いま使える技（種類ごと）
+  const legal = (t) => o.els().filter((e) => e.type === t && e.sp && !o.isLocked(e.id));
+  // ショートの決まりどおりの構成を作る: 種類ごとに 1 つ。山登りで score を高くする（決まった結果になる）
+  function build(score) {
+    const types = SP_TYPES.filter((t) => legal(t).length);
+    let pick = types.map((t) => [...legal(t)].sort((a, b) => b.rate - a.rate)[0]);
+    const sc = (l) => { const ol = order(l); return score(evaluate(ol), ol); };
+    let best = sc(pick);
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      types.forEach((t, k) => {
+        for (const c of legal(t)) {
+          if (c === pick[k]) continue;
+          const tr = pick.slice(); tr[k] = c; const v = sc(tr);
+          if (v > best + 1e-9) { best = v; pick = tr; moved = true; }
+        }
+      });
+      if (!moved) break;
     }
-    return best;
+    return order(pick);
   }
-  const avail = () => ALL_TYPES.filter((t) => o.els().some((e) => e.type === t && !o.isLocked(e.id)));
   function presets() {
-    return [
-      { key: 'safe', name: '安定型', why: '成功率の高い技でそろえて、体力も残す。まず 1 回きれいに滑り切りたいときに', list: search((ev, l) => ev.exp + l.reduce((a, e) => a + e.rate, 0) * 2 - Math.max(0, 40 - ev.rawLeft) * 0.6, { oneEach: true }) },
-      { key: 'bal', name: 'バランス型', why: avail().length >= 7 ? '7 種類を 1 つずつ。本物のペアのショートと同じ形で、期待得点もいちばん伸びやすい' : `いま使える ${avail().length} 種類を 1 つずつ入れて、残りで点を足した。本物のショートに近い形や`, list: search((ev) => ev.exp - Math.max(0, 25 - ev.rawLeft) * 0.5, { oneEach: true }) },
-      { key: 'atk', name: '攻め型', why: '基礎点の高い技を詰めこむ。決まれば大きいけど、後半は体力との勝負や', list: search((ev) => ev.bv - Math.max(0, 5 - ev.rawLeft) * 1.5) },
+    const ps = [
+      { key: 'safe', name: '安定型', why: '成功率の高い技でそろえて、体力も残す。まず 1 回きれいに滑り切りたいときに', list: build((ev, l) => ev.exp + l.reduce((a, e) => a + e.rate, 0) * 2 - Math.max(0, 40 - ev.rawLeft) * 0.6) },
+      { key: 'bal', name: 'バランス型', why: '期待得点がいちばん高くなるように、7 種類それぞれの難しさを選んだ', list: build((ev) => ev.exp - Math.max(0, 25 - ev.rawLeft) * 0.5) },
+      { key: 'atk', name: '攻め型', why: '基礎点の高い技を選んだ。決まれば大きいけど、後半は体力との勝負や', list: build((ev) => ev.bv - Math.max(0, 5 - ev.rawLeft) * 1.5) },
     ].filter((p) => p.list && p.list.length === o.size);
+    // 使える技が少ないうちは同じ構成になることがある。同じものはまとめる
+    const out = [];
+    for (const p of ps) {
+      const k = p.list.map((e) => e.id).join();
+      const same = out.find((q) => q.k === k);
+      if (same) same.name += '・' + p.name; else out.push({ ...p, k });
+    }
+    return out;
+  }
+  const TJ = (t) => TYPE_JA[t];
+  const spLine = () => `ショートは <b>${SP_TYPES.map(TJ).join('・')}</b>を 1 つずつ。順番は自由や`;
+
+  // ---- 決まりに合わない構成を止める ----
+  // ids の違反を直した並び（直せないところは空きのまま）
+  function fixed(ids) {
+    const els = ids.map((id) => id && o.elById(id));
+    const j = o.spJudge(els.filter(Boolean));
+    const out = ids.slice(), used = new Set();
+    let k = 0;
+    const todo = [];
+    els.forEach((e, i) => {
+      if (!e) return;
+      const st = j.items[k++].status;
+      if (st === 'ok') { used.add(e.type); return; }
+      todo.push({ i, e, st });
+    });
+    const near = (list, bv) => [...list].sort((a, b) => Math.abs(a.bv - bv) - Math.abs(b.bv - bv))[0];
+    // 使えない技 → 同じ種類のショートで使える技（基礎点の近いもの）
+    for (const x of todo) if (x.st === 'nv' && !used.has(x.e.type)) { const c = near(legal(x.e.type), x.e.bv); out[x.i] = c ? c.id : null; if (c) used.add(c.type); x.done = true; }
+    // 2 つ目以降 → 足りない種類の技（基礎点の近いもの）
+    for (const x of todo) {
+      if (x.done) continue;
+      const t = SP_TYPES.find((tt) => !used.has(tt) && legal(tt).length);
+      if (!t) { out[x.i] = null; continue; }
+      const c = near(legal(t), x.e.bv); out[x.i] = c.id; used.add(t);
+    }
+    return out;
+  }
+  function problems(list) {
+    const j = o.spJudge(list), lines = [];
+    list.forEach((e, i) => {
+      const s = j.items[i];
+      if (s.status === 'nv') lines.push(`「${e.name}」はショートでは使えへん。${kansai(e.ng)}。本物やと<b>点にならへん</b>（記号 *）`);
+      else if (s.status === 'extra') lines.push(`${TJ(e.type)}が 2 つ入ってる。ショートは${TJ(e.type)} 1 つだけで、本物やと <b>2 つ目は採点されへん</b>`);
+    });
+    if (list.length >= o.size && j.missing.length) lines.push(`<b>${j.missing.map(TJ).join('・')}</b>が入ってへん。入ってない種類は 0 点や`);
+    return lines;
+  }
+  function stop(lines, { start = null } = {}) {
+    o.learn('sp');
+    const fx = () => { const f = fixed(o.slots()); o.setSlots(f); say(`直したで。${spLine()}。${o.slots().every(Boolean) ? '' : '\n空いた枠は自分で選んでな。'}`, { point: true, actions: start ? [{ label: '演技スタート', fn: start }] : [{ label: 'この構成どう？', fn: check }] }); };
+    const keep = start
+      ? { label: 'このまま滑る', fn: () => { o.ack(); start(); } }
+      : { label: 'このまま進める', fn: () => { o.ack(); say('わかった。決めるのは自分や。本番やったらどうなるかは、演技のあとの点で確かめてみ。', { voice: false }); } };
+    const all = o.spJudge(cur());
+    const more = all.items.some((x) => x.status === 'extra') || (cur().length >= o.size && all.missing.length);
+    say(`ちょっと待ち。${REAL}\n${lines.join('。\n')}。${more ? `\n${spLine()}。` : ''}`, { point: true, actions: [{ label: '直す', fn: fx }, keep] });
+  }
+  // 演技スタートを押したとき。決まりどおりなら true（そのまま始めてよい）
+  function beforeStart(start) {
+    const l = cur(), lines = problems(l);
+    if (!lines.length) return true;
+    stop(lines, { start });
+    return false;
   }
 
   // ---- 場面ごとのせりふ ----
   function next() {
     const l = cur(), n = o.size - l.length, ev = evaluate(l);
-    if (!l.length) return say('ほな作戦立てよか。今日のショートで滑る技を <b>7 つ</b>選んで、順番を決めるんや。\n左の一覧で技をクリックしたら演技に入るで。迷ったら「おすすめの構成」から選んでもええ。',
+    if (!l.length) return say(`ほな作戦立てよか。${REAL}${spLine()}。\n左の一覧で技を押したら演技に入る。同じ技でもレベルや回転数を選べるで。迷ったら「おすすめの構成」から選んでもええ。`,
       { point: true, actions: [{ label: 'おすすめを見せて', fn: rec }, { label: 'まず何から選ぶ？', fn: firstPick }] });
+    if (problems(l).length) return stop(problems(l));
     if (n > 0) {
-      const miss = ev.missing.slice(0, 3).map((t) => TYPE_JA[t]).join('・');
-      return say(`あと <b>${n} つ</b>や。${miss ? `まだ入ってない種類は <b>${miss}</b>${ev.missing.length > 3 ? 'など' : ''}。種類をばらすと、見せ場が散って演技構成点も伸びやすいで。` : 'ここからは体力と相談やな。'}\n${ev.rawLeft < 30 ? `体力が残り <b>${Math.max(0, ev.rawLeft)}</b> しかない。軽い技を選びや。` : ''}`, { point: true });
+      const miss = ev.missing.map(TJ).join('・');
+      return say(`あと <b>${n} つ</b>や。まだ入ってない種類は <b>${miss}</b>。ショートは全部 1 つずつ要る。\n${ev.rawLeft < 30 ? `体力が残り <b>${Math.max(0, ev.rawLeft)}</b> しかない。軽い技を選びや。` : ''}`, { point: true });
     }
     return check();
   }
   function firstPick() {
-    const l = o.els().filter((e) => !o.isLocked(e.id) && e.type === 'lift').sort((a, b) => b.bv - a.bv)[0];
-    say(`最初は<b>リフト</b>がおすすめや。基礎点がいちばん高くて、しかも成功率も高い。${l ? `いま使えるのは「${l.name}」（基礎点 ${f2(l.bv)}、成功率 ${pct(l.rate)}%）。` : ''}\n大きい技を先に決めて、残りで体力を配る。これが作戦の立て方や。`,
-      { actions: l ? [{ label: `「${l.name}」を入れる`, fn: () => o.add(l.id) }] : [] });
+    const t = SP_TYPES.find((x) => !cur().some((e) => e.type === x)) || 'lift';
+    const e = [...legal(t)].sort((a, b) => b.rate - a.rate)[0];
+    say(`7 つの種類はどれから選んでもええ。迷ったら<b>${TJ(t)}</b>からいこか。${e ? `いちばん失敗しにくいのは「${e.name}」（基礎点 ${f2(e.bv)}、成功率 ${pct(e.rate)}%）。` : ''}\nレベルや回転数を上げると基礎点は上がるけど、そのぶん失敗しやすい。そこが作戦や。`,
+      { actions: e ? [{ label: `「${e.name}」を入れる`, fn: () => o.add(e.id) }] : [] });
   }
   function rec() {
     const ps = presets();
-    say('ワイのおすすめは 3 つや。押したらその構成に入れ替えるで（今の並びは消える）。', {
+    say(`ワイのおすすめや。どれも${spLine()}という決まりどおりにしてある。押したらその構成に入れ替えるで（今の並びは消える）。${ps.length < 3 ? '\n使える技が少ないうちは、似た構成になる。' : ''}`, {
       actions: ps.map((p) => { const ev = evaluate(p.list); return { label: `${p.name}<small>期待 ${f2(ev.exp)} 点・体力 ${Math.max(0, ev.rawLeft)} 残る</small>`, fn: () => applyPreset(p) }; }),
     });
   }
@@ -106,25 +178,25 @@ export function createCoachRoom(o) {
     say(`<b>${p.name}</b>にしたで。${p.why}。\n並びは、体力があるうちに成功率の低い技、後半に安定した技にしてある。期待得点は <b>${f2(ev.exp)}</b>、最後に体力が <b>${Math.max(0, ev.rawLeft)}</b> 残る計算や。`, { point: true, actions: [{ label: 'この構成どう？', fn: check }] });
   }
   const TIPS = [
-    () => REAL + '本物のペアのショートは、<b>ツイスト・スロー・ジャンプ・リフト・スピン・デススパイラル・ステップ</b>を 1 つずつ入れるのが決まりや。このゲームでは自由に選べるけど、1 つずつにするとバランスがええ。',
+    () => `${REAL}${spLine()}。抜けた種類は 0 点、同じ種類の 2 つ目は採点されへん。決められてない技（連続ジャンプやグループ 5 のリフトなど）を入れると、その枠はふさがったまま点にならへん。`,
+    () => `${REAL}同じ種類でも、ツイストやリフト、スピン、デススパイラル、ステップは<b>レベル 1〜4</b>で基礎点が変わる。レベルは、決められた特徴をいくつ満たしたかで決まるんや。ジャンプとスローは回転数で変わる。`,
     () => `${GAME}体力が <b>40</b> を切ると、成功率がガクッと下がる。重たい技（体力を 14 以上使う技）を後ろに並べると危ないで。`,
     () => '並べる順番も作戦のうちや。体力が多い<b>前半に難しい技</b>、疲れてくる<b>後半に安定した技</b>。ステップやスピンは最後に置きやすい。',
-    () => {
-      const c = o.els().find((e) => e.id === '3T+2T');
-      return c ? `連続ジャンプ「${c.name}」は基礎点 ${f2(c.bv)} と大きいけど、成功率は ${pct(c.rate)}%。${o.isLocked(c.id) ? '1 回演技を終えると使えるようになるで。' : '体力があるうちに跳ぶんやで。'}` : 'ジャンプは前半に置くのが基本や。';
-    },
-    () => 'スローは男性が女性を投げて、女性が 1 人で降りる技。決まれば大きいけど転びやすい。スローとジャンプを両方入れるなら、片方は安定した技にしとくと安心や。',
-    () => 'リフトは基礎点がいちばん高くて成功率も高い、ペアの稼ぎ頭や。ただ体力をたくさん使うから、2 つ目の重たい技とは並べんほうがええ。',
+    () => `${GAME}いちばん基礎点の高い技を後半に置くと、このゲームでは構成の点が少し上がる。そのかわり疲れたところで跳ぶことになる。どっちを取るかや。`,
+    () => 'スローとソロジャンプはどっちも転びやすい。両方トリプルにするなら、片方は得意な種類にしとくと安心や。',
   ];
   let tipN = 0;
-  function tips() { const t = TIPS[tipN++ % TIPS.length](); say(t, { actions: [{ label: '他のコツも', fn: tips }, { label: '観戦のコツ', fn: watch }] }); }
+  function tips() { const t = TIPS[tipN++ % TIPS.length](); say(t, { actions: [{ label: '他のコツも', fn: tips }, { label: '観戦のコツ', fn: watch }] }); if (tipN === 1) o.learn('sp'); }
 
   function check() {
     const l = cur(), ev = evaluate(l);
-    if (l.length < o.size) return say(`まだ ${l.length} つや。あと ${o.size - l.length} つ選んでから見せてな。`, { actions: [{ label: '次は何をする？', fn: next }] });
-    const good = [], warn = [];
-    if (ev.types.size >= 6) good.push(`種類がよう散らばってる（${ev.types.size} 種類）`);
-    else warn.push(`種類が ${ev.types.size} つに偏ってる。入ってないのは ${ev.missing.map((t) => TYPE_JA[t]).join('・')}`);
+    if (l.length < o.size) {
+      if (problems(l).length) return stop(problems(l));
+      return say(`まだ ${l.length} つや。あと ${o.size - l.length} つ、<b>${ev.missing.map(TJ).join('・')}</b>を選んでから見せてな。`, { actions: [{ label: '次は何をする？', fn: next }] });
+    }
+    const pr = problems(l);
+    if (pr.length) return stop(pr);
+    const good = [`${SP_TYPES.length} 種類がそろってショートの決まりどおり`], warn = [];
     if (ev.rawLeft >= 25) good.push(`体力が最後に ${ev.rawLeft} 残る`);
     else if (ev.rawLeft >= 0) warn.push(`最後は体力が ${ev.rawLeft} まで減る。後半の成功率が落ちる`);
     else warn.push('体力が途中で足りへん。後半はかなり失敗しやすい');
@@ -136,18 +208,20 @@ export function createCoachRoom(o) {
     say(`見せてもろたで。期待得点は <b>${f2(ev.exp)}</b>、基礎点の合計は ${f2(ev.bv)}。\n${good.length ? 'ええとこ：' + good.join('、') + '。\n' : ''}${warn.length ? '気になるとこ：' + warn.join('、') + '。' : 'ワイから言うことはない。自信持って行っといで！'}`, { point: true, actions: acts });
   }
 
-  function onAdd(el) {
+  function onAdd(el, { replaced = null } = {}) {
     lastEl = el;
-    const l = cur(), ev = evaluate(l), n = o.size - l.length, idx = l.indexOf(el);
+    const l = cur(), n = o.size - l.length, idx = l.indexOf(el);
+    const pr = problems(l);
+    if (pr.length && (!el.sp || l.filter((e) => e.type === el.type).length > 1 || n === 0)) return stop(pr);
     let st = 100; for (let i = 0; i < idx; i++) st -= l[i].stamina;
-    const same = l.filter((e) => e.type === el.type).length;
     let s;
-    if (el.rate < 0.7) s = `攻めたな！「${el.name}」は決まれば <b>${f2(el.bv)}</b> 点やけど、成功率は ${pct(el.rate)}%。${idx <= 2 ? '前半に置いたのはええ判断や。' : '体力のある前半に置くと決まりやすいで。'}`;
+    if (replaced) s = `${TJ(el.type)}を「${replaced.name}」から「${el.name}」に替えたな。基礎点は ${f2(replaced.bv)} → <b>${f2(el.bv)}</b>、成功率は ${pct(replaced.rate)}% → ${pct(el.rate)}%。`;
+    else if (el.rate < 0.7) s = `攻めたな！「${el.name}」は決まれば <b>${f2(el.bv)}</b> 点やけど、成功率は ${pct(el.rate)}%。${idx <= 2 ? '前半に置いたのはええ判断や。' : '体力のある前半に置くと決まりやすいで。'}`;
     else if (el.stamina >= 14) s = `「${el.name}」は体力を <b>${el.stamina}</b> 使う重たい技や。${st < 50 ? 'もう疲れてくる位置やから気をつけや。' : 'ここならまだ体力は足りる。'}`;
-    else if (same >= 2) s = `${TYPE_JA[el.type]}が ${same} つ目や。点は取れるけど、同じ種類が続くと見せ場が偏る。`;
     else s = pick([`「${el.name}」、ええ選択や。基礎点 ${f2(el.bv)}、成功率 ${pct(el.rate)}%。`, `「${el.name}」やな。成功率 ${pct(el.rate)}% で、計算しやすい技や。`, `よっしゃ、「${el.name}」。${el.tips ? kansai(el.tips.split('。')[0]) + '。' : ''}`], nTalk);
-    if (n === 0) return say(s + '\nこれで 7 つそろったな。最後にワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }] });
-    say(s + (n <= 2 ? `\nあと <b>${n} つ</b>。` : ''), { voice: false });
+    if (n === 0) return say(s + '\nこれで 7 種類そろったな。最後にワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }] });
+    const miss = evaluate(l).missing;
+    say(s + (miss.length && n <= 3 ? `\nあとは <b>${miss.map(TJ).join('・')}</b>。` : ''), { voice: false });
   }
   function onRemove(el) { if (el) say(`「${el.name}」を外したな。あと ${o.size - cur().length} つや。`, { voice: false }); }
   function explain(el) {
@@ -156,11 +230,11 @@ export function createCoachRoom(o) {
     const acts = [];
     if (!o.isLocked(el.id) && !o.slots().includes(el.id)) acts.push({ label: '演技に入れる', fn: () => o.add(el.id) });
     acts.push({ label: '観戦ノートを見る', fn: () => o.openNotes() });
-    say(`「<b>${el.name}</b>」は、${kansai(el.desc)}。基礎点は <b>${f2(el.bv)}</b>。${n ? `\n${REAL}${kansai(n.body)}\n見どころは「<b>${n.see}</b>」や。` : ''}\n${GAME}このゲームでは成功率 ${pct(el.rate)}%、体力を ${el.stamina} 使う。`, { actions: acts });
+    say(`「<b>${el.name}</b>」は、${kansai(el.desc)}。基礎点は <b>${f2(el.bv)}</b>。${el.sp ? '' : `\n${REAL}ただし、${kansai(el.ng)}。`}${n ? `\n${REAL}${kansai(n.body)}\n見どころは「<b>${n.see}</b>」や。` : ''}\n${GAME}このゲームでは成功率 ${pct(el.rate)}%、体力を ${el.stamina} 使う。`, { actions: acts });
     if (n) o.learn(n.id);
   }
   // 観戦のコツ（本番の試合を見るときに使える知識）を順に
-  const WATCH_ORDER = ['score', 'unison', 'landing', 'fall'];
+  const WATCH_ORDER = ['sp', 'score', 'unison', 'landing', 'fall'];
   let wn = 0;
   function watch() {
     const id = WATCH_ORDER.find((x) => !o.hasNote(x)) || WATCH_ORDER[wn++ % WATCH_ORDER.length];
@@ -175,14 +249,16 @@ export function createCoachRoom(o) {
       const list = o.els().filter((e) => e.type === ty);
       const can = list.filter((e) => !o.isLocked(e.id)), lock = list.filter((e) => o.isLocked(e.id));
       const nn = o.noteFor(ty); if (nn) setTimeout(() => o.learn(nn.id), 50);
-      return say(`<b>${TYPE_JA[ty]}</b>は、${TYPE_ABOUT[ty]}。${nn ? `\n${REAL}見どころは「<b>${nn.see}</b>」。` : ''}\n${can.length ? 'いま使えるのは ' + can.map((e) => `「${e.name}」（${f2(e.bv)}）`).join('、') + '。' : 'いまはまだ使えへん。'}${lock.length ? `\n${lock.map((e) => `「${e.name}」`).join('、')}は条件を満たすと使えるようになる。` : ''}`,
-        { actions: can.slice(0, 3).map((e) => ({ label: `「${e.name}」を詳しく`, fn: () => explain(e) })) });
+      return say(`<b>${TYPE_JA[ty]}</b>は、${TYPE_ABOUT[ty]}。${nn ? `\n${REAL}見どころは「<b>${nn.see}</b>」。` : ''}\n${can.length ? `いま使えるのは ${can.length} 個。基礎点は ${f2(Math.min(...can.map((e) => e.bv)))}〜${f2(Math.max(...can.map((e) => e.bv)))} や。` : 'いまはまだ使えへん。'}${lock.length ? `ほかに ${lock.length} 個、条件を満たすと使えるようになる。` : ''}${list.some((e) => !e.sp) ? `\n${list.filter((e) => !e.sp).map((e) => `「${e.name}」`).join('、')}はショートでは使えへん。比べるために置いてある。` : ''}`,
+        { actions: can.filter((e) => e.sp).sort((a, b) => b.rate - a.rate).slice(0, 2).map((e) => ({ label: `「${e.name}」を詳しく`, fn: () => explain(e) })) });
     }
     const el = named || lastEl;
     // よく聞かれることはルールで答える（数字がずれないように）
     if (/おすすめ|何を選|どれがいい|どれがええ/.test(q)) return rec();
-    if (/順番|並べ|並び/.test(q)) return say(TIPS[2](), { actions: [{ label: 'この構成どう？', fn: check }] });
-    if (/体力|スタミナ|疲れ/.test(q)) return say(TIPS[1]());
+    if (/ショート|SP|決まり|ルール|必須|7 ?[つ種要]/i.test(q)) { o.learn('sp'); return say(TIPS[0](), { actions: [{ label: 'この構成どう？', fn: check }] }); }
+    if (/レベル/.test(q)) return say(TIPS[1]());
+    if (/順番|並べ|並び/.test(q)) return say(TIPS[3](), { actions: [{ label: 'この構成どう？', fn: check }] });
+    if (/体力|スタミナ|疲れ/.test(q)) return say(TIPS[2]());
     say('ちょっと待ってな…', { voice: false });
     const a = (await askAIWithTimeout(o.askAI, q, { el })) || fallbackAnswer(el);
     say(cleanAnswer(a));
@@ -190,9 +266,9 @@ export function createCoachRoom(o) {
   function open() {
     nTalk = 0;
     const l = cur();
-    if (!l.length) { if (!o.hasNote('score')) return say('ほな作戦立てよか。ここでは技を 7 つ選んで順番を決める。\nついでに、本物の試合を見るときに役立つことも教えたる。<span class="real">本番でも使える</span>の印が付いた話は、<b>観戦ノート</b>に書いとくで。', { actions: [{ label: '何から選ぶ？', fn: next }, { label: '観戦のコツ', fn: watch }] }); return next(); }
+    if (!l.length) { if (!o.hasNote('sp')) { o.learn('sp'); return say(`ほな作戦立てよか。${REAL}${spLine()}。ここでは、その 7 つの技と順番を決める。\nついでに、本物の試合を見るときに役立つことも教えたる。<span class="real">本番でも使える</span>の印が付いた話は、<b>観戦ノート</b>に書いとくで。`, { actions: [{ label: '何から選ぶ？', fn: next }, { label: '観戦のコツ', fn: watch }] }); } return next(); }
     if (l.length < o.size) return say(`おかえり。続きからやな。あと <b>${o.size - l.length} つ</b>や。`, { actions: [{ label: '次は何をする？', fn: next }, { label: 'おすすめを見せて', fn: rec }] });
     say('前の構成が残ってるで。このまま行くか、ワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }, { label: 'おすすめを見せて', fn: rec }] });
   }
-  return { say, open, next, rec, tips, watch, check, onAdd, onRemove, explain, ask, evaluate };
+  return { say, open, next, rec, tips, watch, check, onAdd, onRemove, explain, ask, evaluate, presets, build, beforeStart, fixed, problems };
 }

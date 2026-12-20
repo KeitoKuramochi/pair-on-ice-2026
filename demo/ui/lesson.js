@@ -7,9 +7,9 @@ import { TYPE_JA, TYPE_ABOUT, WHAT_Q, f2, REAL, kansai, findTopic, watchTopic, a
 
 const TYPE_COLOR = { jump: '#6fd6ff', throw: '#ff8fc7', twist: '#ffd36b', lift: '#9dffb5', spin: '#c7a6ff', deathspiral: '#ff9f7a', step: '#7ff0e0' };
 const TYPE_ORDER = ['lift', 'twist', 'throw', 'jump', 'deathspiral', 'spin', 'step'];
-const WATCH_IDS = ['score', 'unison', 'landing', 'fall'];
+const WATCH_IDS = ['sp', 'score', 'unison', 'landing', 'fall'];
 // おすすめの順番（点の見方 → ペアらしい技 → 見どころの仕上げ）
-const COURSE = ['score', 'lift', 'twist', 'throw', 'jump', 'deathspiral', 'spin', 'step', 'unison', 'landing', 'fall'];
+const COURSE = ['sp', 'score', 'lift', 'twist', 'throw', 'jump', 'deathspiral', 'spin', 'step', 'unison', 'landing', 'fall'];
 const KIND_JA = { ok: '成功', wobble: '乱れた例', fall: '転倒' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -99,19 +99,25 @@ export function createLesson(o) {
   $('#ls-notes-close').onclick = () => { $('#ls-notes').hidden = true; A.play('click'); };
 
   // ---- 左の一覧 ----
+  // 技の代表（レベル 3 か 3 回転。なければ最初）
+  const famRep = (f) => els.find((e) => e.id === (f.vars.find((v) => v[2] === '3') || f.vars[0])[0]);
   function renderList() {
     const has = (id) => NB().has(id);
     const w = WATCH_IDS.map((id) => { const n = noteFor(id); return `<button class="ls-it${cur.watch === id ? ' on' : ''}" data-w="${id}">${n.title}${has(id) ? '<i class="ls-ok">ノート済</i>' : ''}</button>`; }).join('');
     const g = TYPE_ORDER.map((t) => {
-      const list = els.filter((e) => e.type === t);
+      // 1 つの技（レベル・回転数違いをまとめたもの）を 1 行に。? でくわしい説明を開く
+      const fams = (o.families || []).filter((f) => f.type === t);
+      const row = (f) => { const e = famRep(f); const bvs = f.vars.map((v) => v[1]);
+        return `<span class="ls-row"><button class="ls-it${cur.el && cur.el.fam === f.fam ? ' on' : ''}${f.sp ? '' : ' nosp'}" data-id="${e.id}">${f.label}${f.sp ? '' : '<i class="ls-ng">SP 外</i>'}<small>基礎点 ${f2(Math.min(...bvs))}${bvs.length > 1 ? `〜${f2(Math.max(...bvs))}` : ''}</small></button><button class="ls-q" data-q="${e.id}" title="くわしく見る" aria-label="${f.label}をくわしく見る">?</button></span>`; };
       return `<div class="ls-grp" style="--c:${TYPE_COLOR[t]}"><h3><button class="ls-ty${cur.type === t && !cur.el ? ' on' : ''}" data-t="${t}">${TYPE_JA[t]}</button>${has(t) ? '<i class="ls-ok">ノート済</i>' : ''}</h3>
-        <div class="ls-els">${list.map((e) => `<button class="ls-it${cur.el === e ? ' on' : ''}" data-id="${e.id}">${e.name}<small>基礎点 ${f2(e.bv)}</small></button>`).join('')}</div></div>`;
+        <div class="ls-els">${fams.map(row).join('')}</div></div>`;
     }).join('');
     $('#ls-list').innerHTML = `<div class="ls-grp ls-watch"><h3>試合の見方</h3><div class="ls-els">${w}</div></div>${g}`;
     renderNoteChip();
   }
   $('#ls-list').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return; A.play('click');
+    if (b.dataset.q) { stopDemo(false); o.info?.(els.find((x) => x.id === b.dataset.q)); return; }
     if (b.dataset.id) startElement(els.find((x) => x.id === b.dataset.id));
     else if (b.dataset.t) startType(b.dataset.t);
     else if (b.dataset.w) startWatch(b.dataset.w);
@@ -133,7 +139,7 @@ export function createLesson(o) {
   function endActs() {
     const a = [];
     if (cur.el) {
-      const others = els.filter((e) => e.type === cur.el.type && e !== cur.el);
+      const others = (o.families || []).filter((f) => f.type === cur.el.type && f.fam !== cur.el.fam && f.sp).map(famRep);
       if (others[0]) a.push({ label: `同じ${TYPE_JA[cur.el.type]}の「${others[0].name}」`, fn: () => startElement(others[0]) });
     }
     a.push({ label: '次のおすすめへ', fn: next });
@@ -142,14 +148,11 @@ export function createLesson(o) {
   const demoAct = (label, type, kind = 'ok', speed) => ({ label, main: true, fn: () => demo(type, { kind, speed }) });
 
   function rankLine(el) {
-    const same = els.filter((e) => e.type === el.type).sort((a, b) => b.bv - a.bv);
-    const all = [...els].sort((a, b) => b.bv - a.bv), rank = all.indexOf(el) + 1;
-    let s = '';
-    if (same.length > 1) {
-      const i = same.indexOf(el);
-      s = `${TYPE_JA[el.type]}の ${same.length} つの中では${i === 0 ? 'いちばん高い' : i === same.length - 1 ? 'いちばん低い' : `${i + 1} 番目`}。`;
-    }
-    return s + `ここに出てくるペアの技 ${all.length} 個の中では、${rank} 番目に高い。`;
+    const f = (o.families || []).find((x) => x.fam === el.fam);
+    let t = '';
+    if (f && f.vars.length > 1) t = `${f.vlab === 'レベル' ? 'レベル' : '回転数'}で基礎点が変わる：${f.vars.map((v) => `${f.vlab === 'レベル' ? 'レベル' + v[2] : v[3]} ${f2(v[1])}`).join('、')}。`;
+    if (el.sp === false) t += `\nただ、${kansai(el.ng)}。`;
+    return t;
   }
   function startElement(el) {
     if (!el) return;
@@ -169,12 +172,12 @@ export function createLesson(o) {
   }
   function startType(t) {
     stopDemo(false);
-    const n = noteFor(t), list = els.filter((e) => e.type === t);
+    const n = noteFor(t), list = (o.families || []).filter((f) => f.type === t && f.sp).map(famRep);
     setTopic({ type: t, see: n?.see || null });
     const steps = [
       { text: `<b>${TYPE_JA[t]}</b>は、${TYPE_ABOUT[t]}。${n ? `\n${REAL}${kansai(n.body)}` : ''}` },
       { text: `${n ? `見るポイントは「<b>${n.see}</b>」や。` : ''}\nお手本で見てみよか。`, learn: n?.id, point: true, acts: [demoAct('お手本を見る', t)] },
-      { text: `${TYPE_JA[t]}の技は ${list.length} つ用意してある。名前を押したら、1 つずつくわしく話すで。`, acts: list.map((e) => ({ label: `${e.name}<small>基礎点 ${f2(e.bv)}</small>`, fn: () => startElement(e) })) },
+      { text: `ショートで使える${TYPE_JA[t]}の技は ${list.length} つ用意してある。名前を押したら、1 つずつくわしく話すで。`, acts: list.slice(0, 6).map((e) => ({ label: `${e.name}<small>基礎点 ${f2(e.bv)}</small>`, fn: () => startElement(e) })) },
     ];
     run(steps);
   }
@@ -183,7 +186,13 @@ export function createLesson(o) {
     const n = noteFor(id); if (!n) return;
     setTopic({ watch: id, see: n.see });
     let steps;
-    if (id === 'score') {
+    if (id === 'sp') {
+      steps = [
+        { text: `${REAL}まずは試合の組み立てからや。ペアのショートは、<b>リフト・ツイスト・スロー・ソロジャンプ・スピン・デススパイラル・ステップ</b>の 7 つを 1 つずつ入れる決まりになってる。順番は自由や。` },
+        { text: `決められてない技を代わりに入れると、その枠はふさがったまま点にならへん。記号は「*」。同じ種類を 2 つ入れても、2 つ目は採点されへん。\n2026-27 シーズンは、リフトは腰を持つグループ 3、スピンはペアスピンコンビネーション、デススパイラルは前向き内側や。`, learn: 'sp' },
+        { text: `見るポイントは「<b>${n.see}</b>」。\n7 つのうち、いまどれが終わったかを数えながら見てみてな。` },
+      ];
+    } else if (id === 'score') {
       const e = els.find((x) => x.id === '3T') || els[0], bv = e.bv;
       steps = [
         { text: `${REAL}まずは点数の見方からいこか。技の点は「<b>基礎点＋出来栄え</b>」で決まる。\n基礎点は技の難しさで決まった点、出来栄え（GOE）はジャッジが見た出来ばえや。` },
@@ -338,7 +347,7 @@ export function createLesson(o) {
   addEventListener('resize', () => { if (active() && !D.on) sync(400); });
 
   // ---- 出入り ----
-  function open() {
+  function open(first = null) {
     o.goto('lesson');
     S.setMode('lesson'); S.setPair('cpu'); S.setCamera('broadcast'); S.setTimeScale(1); S.pause(false);
     D.cam = 'broadcast'; setSeg('ls-cam', 'broadcast');
@@ -346,6 +355,7 @@ export function createLesson(o) {
     renderList(); sync();
     setTimeout(() => {
       if (!active()) return;
+      if (first) return startElement(first);
       const c = NB().count();
       if (!c) say('ようこそ。今日はリンクを貸し切りにしてあるで。\n左の一覧から技を選んだら、ワイが説明して、お手本のペアに実際に滑ってもらう。わからんことは、下の欄から何でも聞いてな。', { actions: [{ label: 'どこから始めたらええ？', main: true, fn: next }, { label: '点数の見方から', fn: () => startWatch('score') }] });
       else say(`おかえり。観戦ノートは ${c} / ${NB().total} まで書けてるで。\n続きをやろか。それとも好きな技を選ぶか？`, { actions: [{ label: '続きから', main: true, fn: next }, { label: '観戦ノートを見る', fn: openNotes }] });

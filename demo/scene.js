@@ -89,7 +89,7 @@ export function createScene(canvas) {
   function setCoachShirt() { const c = mode === 'lesson' ? COACH_SHIRT.lesson : COACH_SHIRT.room; for (const m of co.shirt) m.color.setHex(c); }
   const bodiesReady = useBody ? loadBodies().then((t) => {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
-    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0x9a9aa8, anime: { smooth: 0.55, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 7, lw: 2.6, ey: -1 } }, recolor: { casualsuit: { color: COACH_SHIRT.room, map: false, rough: 0.75, normal: 0.6 } } })) {
+    if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true, eyeTint: 0x9a9aa8, anime: { smooth: 0.3, skin: '#e6bf9e', hideBrows: true, k: { by: -24, bw: 7, lw: 2.6, ey: -1 } }, recolor: { casualsuit: { color: COACH_SHIRT.room, map: false, rough: 0.75, normal: 0.6 } } })) {
       co.ready = true;
       coach.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (/casualsuit/.test(m.name || '')) co.shirt.push(m); });
       setCoachShirt();
@@ -350,7 +350,7 @@ export function createScene(canvas) {
     else if (mode === 'room') { co.point = Math.max(0, co.point - dt * 0.5); co.turn += ((co.point > 0 ? -8 : 0) - co.turn) * Math.min(1, dt * 3); if (co.point > 0.9) coach.look.t.set(room.board.x + 0.4, room.board.y, 0.2); else coach.look.t.copy(camera.position); }
     else if (talk > 0 || kind === 'sit') coach.look.t.copy(camera.position);
     else coach.look.t.set(0, 1.4, 0);
-    coach.finish();
+    coach.talking = talk; coach.finish();
   }
 
   // ---- 映画のようなカメラ演出 ----
@@ -518,7 +518,19 @@ export function createScene(canvas) {
     judge.root.visible = true; sc.screens.forEach((x, i) => { x.g.visible = vis[i]; }); world.refl.visible = rf;
   }
   let shadowTick = 0;
+  // 画面の一部（窓）だけに 3D を見せるとき、カメラの真ん中がその窓の真ん中に来るよう描画範囲をずらす
+  let viewWin = null;
+  function applyViewWin() {
+    if (viewWin && W_ && H_) {
+      const r = canvas.getBoundingClientRect();
+      camera.aspect = viewWin.w / viewWin.h;
+      camera.setViewOffset(viewWin.w, viewWin.h, -(viewWin.x - r.left), -(viewWin.y - r.top), W_, H_);
+    } else if (camera.view && camera.view.enabled) {
+      camera.clearViewOffset(); camera.aspect = (W_ || 1) / (H_ || 1); camera.updateProjectionMatrix();
+    }
+  }
   function render() {
+    applyViewWin();
     if ((shadowTick++) % 2 === 0) renderer.shadowMap.needsUpdate = true; // 影は 2 コマに 1 回
     if (quality !== 'low' && ((screenTick++) % 4 === 0)) renderScreen();  // 大型ビジョンは 4 コマに 1 回
     composer.render();
@@ -604,6 +616,8 @@ export function createScene(canvas) {
       return { board: { x: a.x, y: a.y, w: c.x - a.x, h: c.y - a.y }, head };
     },
     hasCoach() { return co.ready; },
+    // 3D を見せる窓（CSS ピクセルの { x, y, w, h }）。null で全画面に戻す
+    setViewWindow(r) { viewWin = r && r.w > 10 && r.h > 10 ? { x: r.x, y: r.y, w: r.w, h: r.h } : null; applyViewWin(); },
     // レッスンの画角: 'talk'（コーチと話す）| 'demo'（お手本を追う）
     lessonView(v) { if ((v === 'talk' || v === 'demo') && v !== lessonView) { lessonView = v; camSnap = true; camState.side = 0; } return lessonView; },
     _coach() { const p = coach.root.position; return { vis: coach.root.visible, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), cine: cine && cine.name, mode }; },

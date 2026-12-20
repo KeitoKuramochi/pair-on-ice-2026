@@ -7,6 +7,7 @@ import * as LU from './ui/labui.js';
 import { createCoachRoom } from './ui/coachroom.js';
 import { createNotes, noteFor } from './ui/notes.js';
 import { createLesson } from './ui/lesson.js';
+import { createElInfo } from './ui/elinfo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -258,11 +259,11 @@ const BADGES = (Array.isArray(D.BADGES) && D.BADGES.length) ? D.BADGES : [
   { id: 'high', label: '60点超え', test: s => s.bestTotal >= 60 },
 ];
 const condText = u => u.condition || u.cond || u.text || u.desc || '条件を満たすと解放';
-const isLocked = id => UNLOCKS.some(u => u.id === id) && !save.unlocked.includes(id);
+const isLocked = id => UNLOCKS.some(u => (u.ids || [u.id]).includes(id) && !save.unlocked.includes(u.key || u.id));
 const gStats = () => ({ plays: save.plays, bestTotal: save.bestTotal, bestTES: save.bestTES, bestPCS: save.bestPCS, perfectCount: save.perfectCount, noFallRuns: save.noFallRuns });
 function checkProgress() {
   const st = gStats(), newU = [], newB = [];
-  UNLOCKS.forEach(u => { if (!save.unlocked.includes(u.id)) { let ok = false; try { ok = !!u.test(st); } catch (e) {} if (ok) { save.unlocked.push(u.id); newU.push(u); } } });
+  UNLOCKS.forEach(u => { const k = u.key || u.id; if (!save.unlocked.includes(k)) { let ok = false; try { ok = !!u.test(st); } catch (e) {} if (ok) { save.unlocked.push(k); newU.push(u); } } });
   BADGES.forEach(b => { if (!save.badges.includes(b.id)) { let ok = false; try { ok = !!b.test(st); } catch (e) {} if (ok) { save.badges.push(b.id); newB.push(b); } } });
   persist(); return { newU, newB };
 }
@@ -294,80 +295,117 @@ const TYPES = {
 };
 const tmeta = t => TYPES[t] || { label: t, code: '??', color: '#fff' };
 const glyph = t => `<span class="glyph" style="--c:${tmeta(t).color}">${tmeta(t).code}</span>`;
-const allowDup = ELEMENTS.length < PROGRAM_SIZE;
+const { FAMILIES, SP_SLOTS, SP_TYPES, spJudge } = D;
+const famById = id => FAMILIES.find(f => f.vars.some(v => v[0] === id));
 const elById = id => ELEMENTS.find(e => e.id === id);
-const maxSt = Math.max(...ELEMENTS.map(e => e.stamina));
 let slots = Array(PROGRAM_SIZE).fill(null), program = [], filterT = 'all', sortK = 'std', focusSlot = -1;
+const cardSel = {};          // カードごとに選んでいるレベル・回転数（要素 id）
+let ackKey = '';             // コーチの「このまま」を選んだ構成
 
 function restoreSlots() {
-  const ids = (save.lastProgram || []).filter(id => elById(id) && !isLocked(id)).slice(0, PROGRAM_SIZE);
+  const ids = (save.lastProgram || []).map(id => id && elById(id) && !isLocked(id) ? id : null).slice(0, PROGRAM_SIZE);
   slots = Array(PROGRAM_SIZE).fill(null); ids.forEach((id, i) => { slots[i] = id; });
 }
 const usableEls = () => ELEMENTS.filter(e => !isLocked(e.id));
 
-function buildTabs() {
-  const types = Object.keys(TYPES).filter(t => ELEMENTS.some(e => e.type === t));
-  const tabs = $('#ftabs'); tabs.innerHTML = '';
-  [['all', 'すべて'], ...types.map(t => [t, tmeta(t).label])].forEach(([v, l]) => {
-    const b = mk('button', v === filterT ? 'on' : '', l); b.onclick = () => { filterT = v; A.play('click'); buildTabs(); buildCards(); }; tabs.append(b);
-  });
-}
+function buildTabs() { /* 種類ごとの見出しで並べるので、絞り込みのタブは使わない */ }
 // 失敗しにくさ（成功率）を 3 段階で
 const level = r => r >= 0.85 ? ['s', '安定'] : r >= 0.72 ? ['m', 'ふつう'] : ['h', '難しい'];
-function cardEl(e) {
-  const lock = isLocked(e.id), u = UNLOCKS.find(x => x.id === e.id), [lv, lvT] = level(e.rate);
-  const c = mk('div', 'ecard' + (lock ? ' locked' : ''), `<i class="tband" style="--c:${tmeta(e.type).color}"></i>
-    <div class="etop"><span class="ety" style="--c:${tmeta(e.type).color}">${tmeta(e.type).label}</span><span class="eord"></span><button class="q" type="button" title="コーチに説明してもらう" aria-label="${e.name}をコーチに説明してもらう">?</button></div>
-    <h4>${e.name}</h4>
+// カードで今見せる要素: 演技に入っていればそれ、選んだものがあればそれ、なければレベル 3・3 回転（使えなければ使える中でいちばん上）
+function famCur(f) {
+  const inSlot = f.vars.find(v => slots.includes(v[0])); if (inSlot) return elById(inSlot[0]);
+  if (cardSel[f.fam]) return elById(cardSel[f.fam]);
+  const open = f.vars.filter(v => !isLocked(v[0]));
+  const pref = open.find(v => v[2] === '3') || open[open.length - 1] || f.vars[0];
+  return elById(pref[0]);
+}
+const lockOf = id => UNLOCKS.find(u => (u.ids || [u.id]).includes(id));
+function cardEl(f) {
+  const e = famCur(f), lock = isLocked(e.id), u = lockOf(e.id), [lv, lvT] = level(e.rate);
+  const allLock = f.vars.every(v => isLocked(v[0]));
+  const vsel = f.vars.length > 1 ? `<div class="vsel" role="group" aria-label="${f.vlab}"><span>${f.vlab}</span>${f.vars.map(v => `<button type="button" data-v="${v[0]}" class="${v[0] === e.id ? 'on' : ''}${isLocked(v[0]) ? ' lk' : ''}" title="${v[3]}">${v[2]}</button>`).join('')}</div>` : '';
+  const c = mk('div', 'ecard' + (allLock ? ' locked' : '') + (f.sp ? '' : ' nosp'), `<i class="tband" style="--c:${tmeta(e.type).color}"></i>
+    <div class="etop"><span class="ety" style="--c:${tmeta(e.type).color}">${tmeta(e.type).label}</span>${f.sp ? '' : '<span class="spng" title="ショートでは使えない">SP 外</span>'}<span class="eord"></span><button class="q" type="button" title="くわしく見る" aria-label="${e.name}をくわしく見る">?</button></div>
+    <h4>${e.name}</h4>${vsel}
     ${lock ? `<p class="ecnd">${condText(u)}で使える</p>` : `<div class="ebot"><b class="ept">${e.bv.toFixed(2)}<small>点</small></b><i class="lv lv-${lv}">${lvT}</i><span class="est">体力 ${e.stamina}</span></div>`}`);
-  c.dataset.id = e.id; c.tabIndex = 0; c.setAttribute('role', 'button');
-  c.title = lock ? condText(u) : `${e.name}　基礎点 ${e.bv.toFixed(2)}・成功率 ${Math.round(e.rate * 100)}%・体力 ${e.stamina}`;
-  c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); CR.explain(e); };
-  if (lock) { c.onclick = () => { A.play('miss'); toast(`${e.name} は <b>${condText(u)}</b>`, 2400); }; }
-  else {
-    c.draggable = true; c.onclick = () => { const i = slots.indexOf(e.id); if (i >= 0) { slots[i] = null; A.play('move'); renderSlots(); CR.onRemove(e); } else addEl(e.id); };
-    c.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'card:' + e.id); ev.dataTransfer.effectAllowed = 'copyMove'; };
-  }
-  c.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); c.onclick(); } };
+  c.dataset.fam = f.fam; c.dataset.id = e.id; c.tabIndex = 0; c.setAttribute('role', 'button');
+  c.title = lock ? condText(u) : `${e.name}　基礎点 ${e.bv.toFixed(2)}・成功率 ${Math.round(e.rate * 100)}%・体力 ${e.stamina}${f.sp ? '' : '（ショートでは使えない）'}`;
+  c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); EI.open(e); };
+  c.querySelectorAll('.vsel button').forEach(b => b.onclick = ev => { ev.stopPropagation(); pickVariant(f, b.dataset.v); });
+  c.onclick = () => {
+    const cur = famCur(f);
+    const i = slots.findIndex(id => id && famById(id) === f);
+    if (i >= 0) { slots[i] = null; A.play('move'); renderSlots(); CR.onRemove(cur); return; }
+    if (isLocked(cur.id)) { A.play('miss'); toast(`${cur.name} は <b>${condText(lockOf(cur.id))}</b>`, 2400); return; }
+    addEl(cur.id);
+  };
+  if (!allLock) { c.draggable = true; c.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'card:' + famCur(f).id); ev.dataTransfer.effectAllowed = 'copyMove'; }; }
+  c.onkeydown = ev => { if (ev.target !== c) return; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); c.onclick(); } };
   return c;
 }
-// 使える技は種類順に 1 つの一覧で全部見せる。使えない技は下にたたむ
+function pickVariant(f, id) {
+  const e = elById(id); cardSel[f.fam] = id; A.play('click');
+  const i = slots.findIndex(x => x && famById(x) === f);
+  if (isLocked(id)) { toast(`${e.name} は <b>${condText(lockOf(id))}</b>`, 2400); if (i < 0) buildCards(); return; }
+  if (i >= 0 && slots[i] !== id) { const old = elById(slots[i]); slots[i] = id; renderSlots(); buildCards(); CR.onAdd(e, { replaced: old }); return; }
+  buildCards();
+}
+// 技は種類ごとの見出しの下に並べる（ショートの 7 種類の順）。ショートで使えない技は各種類の最後に
 function buildCards() {
-  const wrap = $('#cards'); wrap.innerHTML = '';
-  const order = Object.keys(TYPES), byType = (a, b) => order.indexOf(a.type) - order.indexOf(b.type) || a.bv - b.bv;
-  const can = ELEMENTS.filter(e => !isLocked(e.id)).sort(byType), lock = ELEMENTS.filter(e => isLocked(e.id)).sort(byType);
-  const grid = mk('div', 'cgrid'); can.forEach(e => grid.append(cardEl(e))); wrap.append(grid);
-  if (lock.length) {
-    const d = mk('details', 'rb-locked', `<summary>まだ使えない技（${lock.length}）<small>条件を満たすと使えるようになる</small></summary>`);
-    const g2 = mk('div', 'cgrid'); lock.forEach(e => g2.append(cardEl(e))); d.append(g2); wrap.append(d);
-  }
+  const wrap = $('#cards'), top = wrap.scrollTop; wrap.innerHTML = '';
+  SP_SLOTS.forEach(s => {
+    const fs = FAMILIES.filter(f => f.type === s.type).sort((a, b) => (b.sp - a.sp));
+    if (!fs.length) return;
+    const g = mk('section', 'cgrp', `<h3 class="cgh" style="--c:${tmeta(s.type).color}">${tmeta(s.type).label}<small>ショートでは ${s.rule}</small><i class="cgok"></i></h3>`);
+    g.dataset.type = s.type;
+    const grid = mk('div', 'cgrid'); fs.forEach(f => grid.append(cardEl(f))); g.append(grid); wrap.append(g);
+  });
+  wrap.scrollTop = top;
   markUsed();
 }
-function markUsed() { $$('.ecard').forEach(c => { const i = slots.indexOf(c.dataset.id); c.classList.toggle('used', !allowDup && i >= 0); const o = c.querySelector('.eord'); if (o) o.textContent = i >= 0 ? `${i + 1} 番目` : ''; }); }
+function markUsed() {
+  $$('.ecard').forEach(c => { const i = slots.findIndex(id => id && famById(id)?.fam === c.dataset.fam); c.classList.toggle('used', i >= 0); const o = c.querySelector('.eord'); if (o) o.textContent = i >= 0 ? `${i + 1} 番目` : ''; });
+  const have = new Set(slots.filter(Boolean).map(id => elById(id).type));
+  $$('.cgrp').forEach(g => { const ok = g.querySelector('.cgok'); if (ok) ok.textContent = have.has(g.dataset.type) ? '選んだ' : ''; });
+}
 $('#sort').onchange = e => { sortK = e.target.value; A.play('click'); buildCards(); };
 
 function addEl(id) {
   if (isLocked(id)) return;
-  if (!allowDup && slots.includes(id)) { return; }
-  const i = slots.indexOf(null); if (i < 0) { A.play('miss'); toast('7つそろっています。どれかを外してね', 1800); return; }
+  if (slots.includes(id)) { return; }
+  const f = famById(id), j = slots.findIndex(x => x && famById(x) === f);
+  if (j >= 0) { const old = elById(slots[j]); slots[j] = id; A.play('click'); renderSlots(); buildCards(); CR.onAdd(elById(id), { replaced: old }); return; }
+  let i = slots.indexOf(null);
+  if (i < 0) {
+    // 7 つそろっているときは、同じ種類の技と入れ替える
+    i = slots.findIndex(x => x && elById(x).type === elById(id).type);
+    if (i < 0) { A.play('miss'); toast('7 つそろっています。どれかを外してね', 1800); return; }
+    const old = elById(slots[i]); slots[i] = id; A.play('click'); renderSlots(); buildCards(); CR.onAdd(elById(id), { replaced: old }); return;
+  }
   slots[i] = id; A.play('click'); renderSlots(); CR.onAdd(elById(id));
 }
+function moveSlot(i, j) { if (j < 0 || j >= slots.length) return; [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); focusSlot = j; renderSlots(); }
 function renderSlots() {
   const box = $('#slots'); box.innerHTML = '';
+  const filled = slots.filter(Boolean), jd = spJudge(filled); let k = 0;
   slots.forEach((id, i) => {
-    const e = id ? elById(id) : null;
-    const s = mk('div', 'slot' + (e ? ' full' : ''), e
-      ? `<span class="no">${i + 1}</span><span class="x" aria-hidden="true">×</span><span class="nm">${e.name}</span><span class="sb">${e.bv.toFixed(2)}</span>`
+    const e = id ? elById(id) : null, st = e ? jd.items[k++] : null, bad = st && st.status !== 'ok';
+    const s = mk('div', 'slot' + (e ? ' full' : '') + (bad ? ' bad' : ''), e
+      ? `<span class="no">${i + 1}<small>${tmeta(e.type).label}</small></span><span class="x" aria-hidden="true">×</span><span class="nm">${e.name}</span><span class="sb">${bad ? '<em>点にならない</em>' : e.bv.toFixed(2)}</span>
+         <span class="mv"><button type="button" class="ml" aria-label="前へ" ${i === 0 ? 'disabled' : ''}>‹</button><button type="button" class="mr" aria-label="後ろへ" ${i === slots.length - 1 ? 'disabled' : ''}>›</button></span>`
       : `<span class="no">${i + 1}</span><span class="empty">＋</span>`);
     if (e) s.style.setProperty('--c', tmeta(e.type).color);
-    s.tabIndex = 0; s.setAttribute('role', 'listitem'); s.setAttribute('aria-label', e ? `${i + 1}番 ${e.name}。Enterで外す` : `${i + 1}番 空き`);
+    if (bad) s.title = st.reason;
+    s.tabIndex = 0; s.setAttribute('role', 'listitem'); s.setAttribute('aria-label', e ? `${i + 1}番 ${e.name}${bad ? '（点にならない）' : ''}。Enterで外す。Shift+矢印で順番を変える` : `${i + 1}番 空き`);
     const remove = () => { if (slots[i]) { const old = elById(slots[i]); slots[i] = null; A.play('move'); focusSlot = i; renderSlots(); CR.onRemove(old); } };
-    s.onclick = remove;
+    s.onclick = ev => { if (ev.target.closest('.mv')) return; remove(); };
+    if (e) { s.querySelector('.ml').onclick = ev => { ev.stopPropagation(); moveSlot(i, i - 1); }; s.querySelector('.mr').onclick = ev => { ev.stopPropagation(); moveSlot(i, i + 1); }; }
     s.onkeydown = ev => {
+      if (ev.target !== s) return;
       if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
       else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
         ev.preventDefault(); const j = i + (ev.key === 'ArrowLeft' ? -1 : 1); if (j < 0 || j >= slots.length) return;
-        if (ev.shiftKey) { [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); }
+        if (ev.shiftKey) { moveSlot(i, j); return; }
         focusSlot = j; renderSlots();
       }
     };
@@ -376,21 +414,30 @@ function renderSlots() {
     s.ondrop = ev => {
       ev.preventDefault(); s.classList.remove('over');
       const [kind, v] = (ev.dataTransfer.getData('text/plain') || '').split(':');
-      if (kind === 'card') { if (isLocked(v)) return; if (allowDup || !slots.includes(v) || slots[i] === v) { slots[i] = v; } else { const j = slots.indexOf(v); slots[j] = slots[i]; slots[i] = v; } }
+      if (kind === 'card') {
+        if (isLocked(v)) return;
+        const f = famById(v), j = slots.findIndex(x => x && famById(x) === f);
+        if (j >= 0 && j !== i) { slots[j] = slots[i]; }
+        const fresh = j < 0; slots[i] = v; A.play('move'); renderSlots(); buildCards(); if (fresh) CR.onAdd(elById(v)); return;
+      }
       else if (kind === 'slot') { const j = +v; [slots[i], slots[j]] = [slots[j], slots[i]]; }
       A.play('move'); renderSlots();
     };
     if (e) { s.draggable = true; s.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'slot:' + i); }; }
     box.append(s);
   });
+  // ショートの 7 種類のチェック
+  const have = {}; k = 0; slots.forEach(id => { if (!id) return; const e = elById(id), st = jd.items[k++]; if (!have[e.type]) have[e.type] = st.status; });
+  $('#sp-check').innerHTML = `<b>ショートの 7 種類</b>` + SP_TYPES.map(t => { const s = have[t]; return `<span class="spc ${s === 'ok' ? 'ok' : s ? 'ng' : ''}" style="--c:${tmeta(t).color}">${tmeta(t).label}</span>`; }).join('') +
+    `<small>${jd.items.some(x => x.status !== 'ok') ? '点にならない技がある' : jd.missing.length ? `あと ${jd.missing.length} 種類` : 'そろった'}</small>`;
   if (focusSlot >= 0 && current === 'builder') { box.children[focusSlot]?.focus({ preventScroll: true }); }
   focusSlot = -1;
   markUsed(); updateForecast();
-  save.lastProgram = slots.filter(Boolean); persist();
+  save.lastProgram = slots.slice(); persist();
 }
 function updateForecast() {
   const els = slots.map(id => id && elById(id)).filter(Boolean);
-  const bv = els.reduce((a, e) => a + e.bv, 0), exp = CR.evaluate(els).exp, used = els.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
+  const ev = CR.evaluate(els), bv = ev.bv, exp = ev.exp, used = els.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
   $('#fc-bv').textContent = fmt(bv); $('#fc-exp').textContent = fmt(exp); $('#fc-sta').textContent = Math.max(0, left);
   const rk = $('#fc-risk'), lvl = left < 15 ? 'high' : left < 35 ? 'mid' : 'low';
   rk.className = 'risk ' + lvl; rk.textContent = els.length ? { low: '安定', mid: '注意', high: '危険' }[lvl] : '--';
@@ -400,29 +447,30 @@ function updateForecast() {
   $('#btn-perform').disabled = els.length < PROGRAM_SIZE;
   $('#btn-perform').textContent = els.length < PROGRAM_SIZE ? `あと ${PROGRAM_SIZE - els.length} つ選んだら 演技スタート` : '演技スタート';
 }
-function autoFill() {
-  const pool0 = usableEls(); let best = null, bs = -1e9;
-  for (let t = 0; t < 400; t++) {
-    const pool = [...pool0].sort(() => Math.random() - 0.5);
-    const pick = allowDup || pool.length < PROGRAM_SIZE ? Array.from({ length: PROGRAM_SIZE }, () => pool[Math.floor(Math.random() * pool.length)]) : pool.slice(0, PROGRAM_SIZE);
-    const used = pick.reduce((a, e) => a + e.stamina, 0), types = new Set(pick.map(e => e.type)).size, exp = pick.reduce((a, e) => a + e.bv * e.rate, 0);
-    const sc = exp + types * 1.2 - Math.max(0, used - 78) * 1.5; if (sc > bs) { bs = sc; best = pick; }
-  }
-  best.sort((a, b) => a.stamina - b.stamina);
-  slots = best.map(e => e.id); A.play('move'); renderSlots();
-  CR.say('おまかせで並べたで。期待得点が高くなるように選んで、難しい技を前にしてある。', { actions: [{ label: 'この構成どう？', fn: CR.check }] });
+// おまかせ: ショートの決まりどおり（7 種類を 1 つずつ）、期待得点が高くなる構成
+function autoFill(quiet = false) {
+  const best = CR.build(ev => ev.exp - Math.max(0, 20 - ev.rawLeft) * 0.6);
+  slots = best.map(e => e.id); while (slots.length < PROGRAM_SIZE) slots.push(null);
+  A.play('move'); renderSlots(); buildCards();
+  if (!quiet) CR.say('おまかせで並べたで。ショートの 7 種類を 1 つずつ、期待得点が高くなるように選んで、難しい技を前にしてある。', { actions: [{ label: 'この構成どう？', fn: CR.check }] });
 }
-$('#btn-auto').onclick = autoFill;
-$('#btn-clear').onclick = () => { if (!slots.some(Boolean)) return; if (!confirm('えらんだ技をすべて外しますか？')) return; slots = Array(PROGRAM_SIZE).fill(null); A.play('click'); renderSlots(); };
-$('#btn-perform').onclick = () => { A.play('click'); program = slots.map(elById); startPerformance(); };
+$('#btn-auto').onclick = () => autoFill();
+$('#btn-clear').onclick = () => { if (!slots.some(Boolean)) return; if (!confirm('えらんだ技をすべて外しますか？')) return; slots = Array(PROGRAM_SIZE).fill(null); A.play('click'); renderSlots(); buildCards(); };
+const goPerform = () => { program = slots.map(elById); startPerformance(); };
+$('#btn-perform').onclick = () => {
+  A.play('click');
+  // ショートの決まりに合わない構成なら、コーチが止める（「このまま滑る」を選んだ構成はそのまま）
+  if (ackKey === slots.join() || CR.beforeStart(goPerform)) goPerform();
+};
 $('#btn-b-watch').onclick = () => { A.play('click'); startWatch(); };
 function openBuilder() { restoreSlots(); buildTabs(); buildCards(); renderSlots(); renderStats(); renderNoteChip(); goto('builder'); setTimeout(() => CR.open(), 450); }
 
 /* ---- 作戦室のコーチ ---- */
 const stamFactor = st => { st = Math.min(100, Math.max(0, st)); return st >= 40 ? 1 - (100 - st) * 0.0005 : 0.97 * Math.pow(st / 40, 1.5); };   // game.js の staminaFactor と同じ
 const CR = createCoachRoom({
-  $, size: PROGRAM_SIZE, els: () => ELEMENTS, slots: () => slots, elById, isLocked, stamFactor,
-  setSlots: ids => { slots = Array(PROGRAM_SIZE).fill(null); ids.slice(0, PROGRAM_SIZE).forEach((id, i) => { slots[i] = id; }); A.play('move'); renderSlots(); },
+  $, size: PROGRAM_SIZE, els: () => ELEMENTS, slots: () => slots, elById, isLocked, stamFactor, spJudge,
+  ack: () => { ackKey = slots.join(); },
+  setSlots: ids => { slots = Array(PROGRAM_SIZE).fill(null); ids.slice(0, PROGRAM_SIZE).forEach((id, i) => { slots[i] = id || null; }); A.play('move'); renderSlots(); buildCards(); },
   add: id => addEl(id),
   speak: t => speak(t), talk: sec => S.call('coachTalk', sec), point: sec => S.call('coachPoint', sec),
   askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null,
@@ -432,7 +480,23 @@ const CR = createCoachRoom({
 $('#rb-coach .rb-asks').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.play('click'); ({ next: CR.next, rec: CR.rec, tips: CR.tips, check: CR.check, watch: CR.watch, notes: openNotes })[b.dataset.c]?.(); };
 $('#rb-ask').onsubmit = e => { e.preventDefault(); const q = $('#rb-q').value; $('#rb-q').value = ''; A.play('click'); CR.ask(q); };
 /* ---- パーソナルレッスン（画面・ボタンは ui/lesson.js が足す）---- */
-createLesson({ $, S, A, goto, els: ELEMENTS, notes: notesBook, speak: t => speak(t), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
+const LS = createLesson({ $, S, A, goto, els: ELEMENTS, families: D.FAMILIES, info: el => EI.open(el), notes: notesBook, speak: t => speak(t), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
+/* ---- 技のくわしい説明（ポップアップ）。左の窓にお手本のペアを映す ---- */
+const EI = createElInfo({
+  els: ELEMENTS, families: D.FAMILIES, noteFor, isLocked, lockText: id => condText(lockOf(id)), S, A,
+  learn: t => notesBook().learn(t),
+  // 作戦室から開いたときは、背後の 3D を練習リンクに切り替え、閉じたら作戦室に戻す
+  enter: () => {
+    if (current === 'builder') { S.setMode('lesson'); S.setPair('cpu'); S.setCamera('broadcast'); S.pause(false); }
+    S.call('lessonView', 'demo'); S.setCamera('broadcast');
+  },
+  leave: () => {
+    if (current === 'builder') { S.setPair('player'); S.setMode('room'); roomSync(); $('#rb-q')?.blur(); }
+    else if (current === 'lesson') S.call('lessonView', 'talk');
+  },
+  onAsk: el => { if (current === 'builder') CR.explain(el); else LS.startElement(el); },
+  onLesson: el => { LS.open(el); },
+});
 // 3D のホワイトボードとコーチの頭の位置に、HTML を合わせる
 let roomRaf = 0;
 // 吹き出しやボードの位置はコーチの頭に合わせるが、カメラの揺れで動かないよう、
@@ -685,9 +749,10 @@ async function startPerformance() {
   }
   big.textContent = 'GO!'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go');
   A.startBGM(); A.startGlide();
+  const spj = D.spJudge(program);   // ショートの決まりに合わない要素は点にならない（Rule 620-1）
   for (let i = 0; i < program.length; i++) {
     if (id !== runId) return;
-    const el = program[i];
+    const el = program[i], counts = spj.items[i]?.status === 'ok';
     $('#hud-prog').textContent = `${i + 1} / ${program.length}`;
     showBanner(el, 'NEXT'); caption('cap-p', i === 0 ? `スタート！ ${el.name}` : `次は ${el.name}`);
     await beatPhase(log, id);
@@ -710,8 +775,9 @@ async function startPerformance() {
     await (anim || sleep(2300)); if (id !== runId) return; land();
     const [qx, qy] = centerOf($('#qte'));
     pop(result.fall ? 'FALL...' : result.success ? (result.goe >= 3 ? 'EXCELLENT!' : 'CLEAN!') : 'ミス', result.fall ? 'miss big' : 'perfect', qx, qy - 90);
-    flyScore(result.total, qx, qy);
-    const prevTes = tes; tes += result.total; setTimeout(() => countUp($('#tes'), prevTes, tes, 600), 650);
+    const got = counts ? result.total : 0;
+    flyScore(got, qx, qy); if (!counts) setTimeout(() => { if (id === runId) caption('cap-p', `${el.name}は点にならない。${spj.items[i].reason}`); }, 1200);
+    const prevTes = tes; tes += got; setTimeout(() => countUp($('#tes'), prevTes, tes, 600), 650);
     combo = (result.success && !result.fall) ? combo + 1 : 0; setCombo(combo);
     $('#qte').classList.remove('on'); $('#banner').classList.remove('on');
     await sleep(1900); await waitResume();
@@ -799,8 +865,8 @@ function qtePhase(el, stamina, id) {
 
 /* ============================ 見直す（リプレイ + AI ジャッジ席 + 質問タイム） ============================ */
 const rp = { mode: 'mine', idx: 0, paused: false, speed: 1, cam: 'broadcast', token: 0, playing: false, ended: false, tab: 'judge', eye: false, jtok: 0, cache: {}, gstats: { n: 0, hits: 0, points: 0 }, guessWait: null, landedIdx: -1 };
-function rchipTxt(row, res) { return res.fall ? '転倒' : row.goe >= 3 ? '着氷◎' : row.goe >= 1 ? '着氷○' : row.goe === 0 ? '標準' : '乱れ △'; }
-function rchipCls(row, res) { return res.fall ? 'bad' : row.goe >= 1 ? 'good' : row.goe === 0 ? '' : 'warn'; }
+function rchipTxt(row, res) { if (row.sp === 'nv') return '点にならない *'; if (row.sp === 'extra') return '採点されない'; return res.fall ? '転倒' : row.goe >= 3 ? '着氷◎' : row.goe >= 1 ? '着氷○' : row.goe === 0 ? '標準' : '乱れ △'; }
+function rchipCls(row, res) { if (row.sp && row.sp !== 'ok') return 'bad'; return res.fall ? 'bad' : row.goe >= 1 ? 'good' : row.goe === 0 ? '' : 'warn'; }
 const shortName = n => n.length > 8 ? n.slice(0, 7) + '…' : n;
 const rowOf = k => lastScores.rows[k] || { bv: lastRec[k].el.bv, goe: lastRec[k].result.goe, total: lastRec[k].result.total, fall: lastRec[k].result.fall };
 
@@ -828,9 +894,11 @@ function rpSetCur(k) {
   $$('#chips .chip')[k]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const r = lastRec[k], row = rowOf(k);
   const bad = r.result.fall || !r.result.success, full = explainRowFor(row, r.el, r.result);
+  if (row.sp && row.sp !== 'ok') notesBook().learn('sp');
   $('#rp-watch').innerHTML = `<h3>${k + 1}. ${r.el.name}<b class="pt ${row.total < r.el.bv * .85 ? 'neg' : ''}">${fmt(row.total)}</b></h3>
     <div class="wchips"><span class="wchip">見どころ：${seeFor(r.el)}</span></div>
     <p class="one"><span class="rchip ${rchipCls(row, r.result)}">${rchipTxt(row, r.result)}</span> 基礎点 ${fmt(row.bv)} → <b>${fmt(row.total)}</b></p>
+    ${row.sp && row.sp !== 'ok' ? `<p class="spwhy">${row.spReason}。<small>観戦ノート「ショートの 7 要素」</small></p>` : ''}
     ${coachHtml(r)}
     <div class="rrow"><details><summary>くわしく</summary><p>${full}</p></details><button class="btn small ideal${bad ? ' pulse' : ''}" id="rp-ideal">成功例を見る</button></div>`;
   $('#measure').hidden = true; rp.jtok++;
@@ -1019,8 +1087,6 @@ function adviceFor(sc, log) {
   const out = [], errs = log.beatErrorsMs || [], mean = errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : 0;
   if (mean > 150) out.push({ title: '表現：拍に合わせる', text: `拍のずれが平均 ${Math.round(mean)}ms でした。音楽の拍に合わせて動くと表現が上がります。` });
   if (log.stops > 0) out.push({ title: '技術：転倒を減らす', text: `転倒が ${log.stops} 回ありました。スタミナを残し、難しい技は連続させない構成にすると安定します。` });
-  const types = new Set(log.elements.map(x => x.el.type)).size;
-  if (types < 5) out.push({ title: '構成：種類を増やす', text: `使った技の種類は ${types} 種類でした。ジャンプ・スロー・ツイスト・リフト・スピンなどをバランスよく入れると構成点が上がります。` });
   if (!out.length) out.push({ title: 'いい調子です', text: '次は基礎点の高い技に挑戦して、出来栄えの加点も狙ってみよう。' });
   return out.slice(0, 3);
 }
@@ -1084,8 +1150,15 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
     const main = mk('tr', 'rw main' + (r.fall ? ' fall' : ''), `<td>${i + 1}</td><td>${r.name}</td><td><b>${fmt(r.total)}</b></td><td><span class="rchip ${rchipCls(r, res)}">${rchipTxt(r, res)}</span></td>`);
     const exr = mk('tr', 'rw ex', `<td></td><td colspan="3">${el ? explainRowFor(r, el, res) : ''}</td>`);
     main.onclick = () => { exr.classList.toggle('open'); A.playL('click', 80); };
+    if (r.sp && r.sp !== 'ok') { main.classList.add('nv'); exr.classList.add('open'); }
     tb.append(main, exr);
   });
+  // 入っていない種類（ショートの 7 要素）は 0 点
+  if (sc.missing?.length) {
+    tb.append(mk('tr', 'rw main nv', `<td>－</td><td>${sc.missing.map(t => tmeta(t).label).join('・')}がない</td><td><b>0.00</b></td><td><span class="rchip bad">入っていない</span></td>`),
+      mk('tr', 'rw ex open', `<td></td><td colspan="3">ショートは 7 種類を 1 つずつ入れる決まり。入っていない種類の分は点がありません（観戦ノート「ショートの 7 要素」）。</td>`));
+  }
+  if (sc.missing?.length || sc.rows.some(r => r.sp && r.sp !== 'ok')) notesBook().learn('sp');
   const tesEl = $('#r-tes'); $('b', tesEl).textContent = fmt(sc.tes);
   const pcsBox = $('#r-pcs'); pcsBox.innerHTML = '';
   const vals = { ss: finalPcs.ss, co: finalPcs.co, pr: finalPcs.pr };
@@ -1142,7 +1215,7 @@ window.__game = { goto };
   if (p && p.visible && isFinite(p.x) && isFinite(p.y)) { tg.hidden = false; tg.style.transform = `translate(${p.x}px,${p.y - 6}px) translate(-50%,-100%)`; } else tg.hidden = true;
 })();
 function fakeRun() {
-  restoreSlots(); if (slots.filter(Boolean).length < PROGRAM_SIZE) autoFill();
+  restoreSlots(); if (slots.filter(Boolean).length < PROGRAM_SIZE) autoFill(true);
   program = slots.map(elById); const log = { elements: [], beatErrorsMs: [60, 90, 200, 40, 310, 20], stops: 0 }; lastRec = []; let st = 100;
   program.forEach((el, i) => { const result = G.resolveElement(el, { grade: ['perfect', 'good', 'great'][i % 3], stamina: st }); st = result.staminaAfter ?? st - el.stamina; log.elements.push({ el, result }); if (result.fall) log.stops++; lastRec.push({ type: el.type, el, result, seed: 7 + i }); });
   lastLog = log; lastScores = G.computeScores(log); progressed = false;
@@ -1154,12 +1227,14 @@ function fakeRun() {
   if (h === 'role') goto('role');
   else if (h === 'builder') openBuilder();
   else if (h === 'watch') startWatch();
-  else if (h === 'perform') { restoreSlots(); autoFill(); program = slots.map(elById); startPerformance(); }
+  else if (h === 'perform') { restoreSlots(); autoFill(true); program = slots.map(elById); startPerformance(); }
   else if (h === 'replay') { fakeRun(); enterReplay(); }
   else if (h === 'judge') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'cmp') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'cmp', startAfter: true }); }
   else if (h === 'guess') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'guess' }); }
   else if (h === 'ask') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'ask' }); setTimeout(() => ask('なぜこの点？'), 300); }
+  else if (h === 'badresult') { D0(); save.lastProgram = ['3T', '3T+2T', '5ALi3', '2Tw3', '3STh', 'FiDs3', 'StSq3']; fakeRun(); lastScores = G.computeScores(lastLog); progressed = true; (async () => { const sc = lastScores; const t = ++resultToken; await fillSheet(t, sc, lastLog, sc.pcs, sc.total, null, sc.pcs.sum, sc.pcs.factor, sc.pcs.total, dedVal(sc.deductions)); })(); }
+  else if (h === 'badreplay') { D0(); save.lastProgram = ['3T', '3T+2T', '5ALi3', '2Tw3', '3STh', 'FiDs3', 'StSq3']; fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'kc') { D0(); fakeRun(); showResult(); }
   else if (h === 'kcroll') { fakeRun(); showResult(); }
   else if (h === 'result') { D0(); fakeRun(); lastScores = G.computeScores(lastLog); progressed = true; (async () => { const sc = lastScores; const t = ++resultToken; await fillSheet(t, sc, lastLog, sc.pcs, sc.total, null, sc.pcs.sum, sc.pcs.factor, sc.pcs.total, dedVal(sc.deductions)); })(); }
