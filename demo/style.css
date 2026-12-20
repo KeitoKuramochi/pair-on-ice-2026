@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 /* PAIR ON ICE 2026 - 架空のテレビ中継デザイン
    色：深い藍の夜のリンク＋氷の白＋差し色 金 1 つ（赤・緑は「減点・ずれ」「OK」の意味だけに使う） */
 :root{
@@ -89,6 +90,7 @@ button{font-family:inherit}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .flash.on{animation:flash .5s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
+.switch[hidden]{display:none}
 .switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;margin:8px 8px 4px}
 .switch input{display:none}
 .switch .knob{width:50px;height:28px;border-radius:99px;background:rgba(255,255,255,.22);position:relative;transition:.25s}
