@@ -106,17 +106,6 @@ $('#btn-start').onclick = async () => {
 };
 
 /* ============================ 学習ラボ（S5） ============================ */
-let labFrom = 'title';
-async function openLab() {
-  labFrom = current === 'result' ? 'result' : 'title';
-  await LD.loadLabModule();
-  const sm = await LD.summary();
-  LU.renderLab($('#lab-root'), sm);
-  goto('lab');
-}
-$('#btn-lab').onclick = async () => { await A.init(); A.play('click'); openLab(); };
-$('#btn-res-lab').onclick = () => { A.play('click'); openLab(); };
-$('#lab-back').onclick = () => { A.play('click'); goto(labFrom); };
 LD.loadLabModule();
 
 /* ============================ カメラ ============================ */
@@ -185,7 +174,7 @@ async function beginReview() {
   enhFace = null;
   setReview(true);
   const real = !!AI?.enhanceFace || YC?.isRealYouCam?.();
-  $('#yc-note').textContent = real ? 'YouCam で整えます（接続できない場合は簡易補正）。' : 'デモ版: この端末の中だけの簡易補正です。';
+  $('#yc-note').textContent = '肌の明るさや色味を整えます。';
   drawPreview(rawFace);
   $('#cam-msg').textContent = 'OK？';
   if ($('#yc-toggle').checked) await applyEnhance();
@@ -193,7 +182,7 @@ async function beginReview() {
 function drawPreview(c) { const x = prev.getContext('2d'); x.clearRect(0, 0, 512, 512); x.drawImage(c, 0, 0, 512, 512); }
 async function applyEnhance() {
   if (!enhFace) {
-    $('#cam-msg').textContent = 'YouCam で整え中…';
+    $('#cam-msg').textContent = '整えています…';
     try { enhFace = (AI?.enhanceFace ? await AI.enhanceFace(rawFace) : await YC?.enhanceFace(rawFace)) || rawFace; } catch (e) { console.warn(e); enhFace = rawFace; }
     $('#cam-msg').textContent = 'OK？';
   }
@@ -625,7 +614,7 @@ const TYPE_SOUND = { jump: 'jump', throw: 'jump', twist: 'jump', lift: 'jump', s
 
 function onTap() { if (current !== 'perform' || paused) return; tapHandler?.(gnow()); }
 $('#s-perform').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; onTap(); });
-const BACK = { lab: () => goto(labFrom), kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('camera'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
+const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('camera'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
 addEventListener('keydown', e => {
   if (e.target.matches?.('input,select,textarea')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (current === 'perform') {
@@ -822,7 +811,7 @@ function enterReplay(opt = {}) {
   const ch = $('#chips'); ch.innerHTML = '';
   lastRec.forEach((r, i) => { const b = mk('button', 'chip' + (r.result.fall ? ' fall' : ''), `<i>${i + 1}</i><span>${shortName(r.el.name)}</span>`); b.onclick = () => { A.play('click'); rpFrom(i); }; ch.append(b); });
   const log = $('#chat-log'); log.innerHTML = '';
-  addMsg('ai', AI?.runtime?.local ? '気になる技があれば聞いてね（学習した AI がこの PC で答えます。10 秒ほどかかります）' : '気になる技があれば聞いてね');
+  addMsg('ai', AI?.runtime?.local ? '気になる技があれば聞いてね（少し時間がかかります）' : '気になる技があれば聞いてね');
   renderGStat();
   if (opt.still != null) { const r = lastRec[opt.still]; rp.token++; rp.playing = false; rpSetCur(opt.still); renderPane(opt.tab || 'judge', opt.still, { instant: true, startAfter: !!opt.startAfter }); S.playElement(r.type, { success: r.result.success, fall: r.result.fall, seed: r.seed }, 0); return; }
   rpFrom(0);
@@ -851,7 +840,7 @@ function coachHtml(r) {
   const live = !!AI?.runtime?.local;
   if (live) coachLiveFor(r);
   if (!t && !live) return '';
-  return `<p class="coach"><span class="cwho">コーチ（学習した AI${live ? '・考え中…' : ''}）</span><span class="ct">${escH(t || '')}</span></p>`;
+  return `<p class="coach"><span class="cwho">コーチ${live ? '（考え中…）' : ''}</span><span class="ct">${escH(t || '')}</span></p>`;
 }
 const escH = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const coachCache = new Map();
@@ -862,7 +851,7 @@ async function coachLiveFor(r) {
   const t = await p;
   if (lastRec[rp.idx] !== r || current !== 'replay') return;
   const box = $('#rp-watch .coach'); if (!box) return;
-  box.querySelector('.cwho').textContent = t ? 'コーチ（学習した AI・その場で生成）' : 'コーチ（学習した AI）';
+  box.querySelector('.cwho').textContent = 'コーチ';
   if (t) box.querySelector('.ct').textContent = t;
   else if (!box.querySelector('.ct').textContent) box.remove();
 }
@@ -883,7 +872,6 @@ async function renderPane(tab, k, o = {}) {
     const d = await c.judge; if (!alive()) return;
     $('#jevi').innerHTML = '';
     await LU.showJudge($('#jbox'), d, { instant: !!(o.instant || dbg.instant), snd, token: alive }); if (!alive()) return;
-    const near = await LD.nearestEl(r.el, r.result, 3); if (alive()) { $('#jevi').innerHTML = ''; $('#jevi').append(LU.evidence(near, { open: !!dbg.instant })); }
   } else if (tab === 'cmp') {
     const d = await c.cmp; if (!alive()) return;
     LU.showCompare($('#cbox'), d, { snd, startAfter: !!o.startAfter });
@@ -993,7 +981,7 @@ async function ask(q) {
   addMsg('me', q); $('#chat-input').value = ''; A.play('click');
   const m = addMsg('ai', ''); m.classList.add('typing'); m.textContent = '…';
   const ctx = chatContext(); let ans = null, cites = [], sample = false;
-  const live = !!AI?.runtime?.local; if (live) m.textContent = '学習した AI が考え中…';
+  const live = !!AI?.runtime?.local; if (live) m.textContent = '考え中…';
   try { if (AI?.askQuestion) ans = await withTimeoutNull(AI.askQuestion(q, ctx), live ? 60000 : 12000); } catch (e) { console.warn('ask', e); }
   if (!ans || typeof ans !== 'string') ans = askFallback(q, ctx);
   try { const c = await withTimeoutNull(LD.cite(q, { answer: ans, el: ctx.el }, AI), 4000); if (c?.text) { ans = c.text; cites = c.cites; } } catch (e) { console.warn('cite', e); }
@@ -1002,7 +990,6 @@ async function ask(q) {
   m.classList.remove('typing'); S.call('coachTalk', Math.min(6, 1.2 + ans.length * 0.05)); await typeInto(m, ans);
   if (cites.length) m.append(LU.citeChips(cites));
   if (sample) m.insertAdjacentHTML('beforeend', ' <span class="sample-tag">見本（実測前）</span>');
-  try { const near = await LD.nearest(ans, 3); m.append(LU.evidence(near)); $('#chat-log').scrollTop = 1e6; } catch (e) {}
   asking = false;
 }
 const withTimeoutNull = (p, ms) => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(null), ms))]);
@@ -1159,7 +1146,6 @@ function fakeRun() {
   if (h) drawFaces();
   const D0 = () => { dbg.instant = true; };
   if (h === 'role') goto('role');
-  else if (h === 'lab') openLab();
   else if (h === 'builder') openBuilder();
   else if (h === 'watch') startWatch();
   else if (h === 'perform') { restoreSlots(); autoFill(); program = slots.map(elById); startPerformance(); }

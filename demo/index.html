@@ -28,11 +28,9 @@
       <p class="subtitle">ペアスケート採点バトル</p>
       <div class="title-btns">
         <button class="btn big" id="btn-start">スタート</button>
-        <button class="btn ghost" id="btn-lab">学習ラボ</button>
       </div>
-      <div class="tbadge-row"><span class="tbadge"><i></i>Adaption で学習した AI が採点・実況</span></div>
       <div class="tstats" id="title-stats"></div>
-      <p class="fine">写真は端末の中だけで処理されます。実在の選手・大会とは関係のないオリジナルです。</p>
+      <p class="fine">実在の選手・大会とは関係のないオリジナルです。</p>
     </div>
   </section>
 
@@ -54,7 +52,7 @@
         <button class="btn ghost" id="btn-noface">顔なしで進む</button>
       </div>
       <div id="cam-review" hidden>
-        <label class="switch"><input type="checkbox" id="yc-toggle" checked><span class="knob"></span><b>YouCam で整える</b></label>
+        <label class="switch"><input type="checkbox" id="yc-toggle" checked><span class="knob"></span><b>肌を整える</b></label>
         <button class="btn ghost small" id="btn-before">長押しでビフォー</button>
         <p class="fine" id="yc-note"></p>
         <div class="row">
@@ -192,7 +190,6 @@
     <div class="rp-side glass" id="rp-side">
       <div class="tabs" id="rp-tabs" role="tablist">
         <button data-t="judge" class="on" role="tab">ジャッジ席</button>
-        <button data-t="cmp" role="tab">学習前後</button>
         <button data-t="guess" role="tab">予想</button>
         <button data-t="ask" role="tab">質問</button>
       </div>
@@ -241,7 +238,7 @@
         <div class="pcs" id="r-pcs"></div>
         <div class="sum-row" id="r-ded"><span>減点</span><b>0.00</b></div>
         <div class="total" id="r-total"><small>TOTAL</small><b>0.00</b></div>
-        <div class="comm"><small>AI 解説<span class="tbadge mini"><i></i>Adaption</span></small><p id="comm-text"></p></div>
+        <div class="comm"><small>コーチの講評</small><p id="comm-text"></p></div>
         <div class="row"><button class="btn ghost small" id="btn-detail">くわしく</button></div>
       </div>
       <div class="glass panel adv" id="adv" hidden><h3>構成点を上げるには</h3><div class="advcards" id="adv-list"></div></div>
@@ -251,16 +248,11 @@
         <button class="btn" id="btn-retry">もう一度</button>
         <button class="btn ghost" id="btn-rebuild">構成し直す</button>
         <button class="btn ghost" id="btn-rereplay">見直す</button>
-        <button class="btn ghost" id="btn-res-lab">学習ラボ</button>
         <button class="btn ghost" id="btn-home">タイトルへ</button>
       </div></div>
     </div>
   </section>
 
-  <!-- ========== LAB (学習ラボ) ========== -->
-  <section class="screen scroll" id="s-lab">
-    <div class="lab-wrap"><div id="lab-root"></div><div class="row"><button class="btn ghost" id="lab-back">もどる</button></div></div>
-  </section>
 </div>
 
 <div id="wipe" class="wipe" aria-hidden="true"><b>REPLAY</b></div>

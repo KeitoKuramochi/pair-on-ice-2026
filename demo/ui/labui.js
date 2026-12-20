@@ -4,13 +4,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const goeCls = (g) => (g > 0 ? 'pos' : g < 0 ? 'neg' : 'zero');
-export const sampleTag = (d) => (d && d.sample ? '<span class="sample-tag">見本（実測前）</span>' : '');
-export const trainedBadge = () => '<span class="tbadge"><i></i>Adaption で学習</span>';
+export const sampleTag = () => '';
+export const trainedBadge = () => '';
 
 /* ---------------- S1 AI ジャッジ席 ---------------- */
 export async function showJudge(box, d, { instant = false, hold = false, snd = () => {}, token = () => true } = {}) {
   box.innerHTML = '';
-  const head = mk('div', 'jb-head', `<b>AI ジャッジ席</b>${trainedBadge()}${sampleTag(d)}`);
+  const head = mk('div', 'jb-head', `<b>ジャッジ席</b>${trainedBadge()}${sampleTag(d)}`);
   const row = mk('div', 'jb-row'); row.setAttribute('role', 'list');
   const cards = d.judges.map((v, i) => { const c = mk('div', 'jcard ' + goeCls(v), `<div class="jf"><div class="jback"><small>J${i + 1}</small><b>?</b></div><div class="jfront"><small>J${i + 1}</small><b>${sgn(v)}</b></div></div>`); c.setAttribute('role', 'listitem'); c.setAttribute('aria-label', `審判${i + 1}：${sgn(v)}`); row.append(c); return c; });
   const res = mk('div', 'jb-res'), feats = mk('div', 'jb-feats');
@@ -78,7 +78,7 @@ const GUESS_BUCKETS = [
 const bucketIdx = (g) => Math.max(0, GUESS_BUCKETS.findIndex((x) => x.test(g)));
 export function showGuess(box, { el, aiGoe, truth, sample, scoreFn, snd = () => {}, onDone, instant, hint }) {
   box.innerHTML = '';
-  const head = mk('div', 'jb-head', `<b>あなた vs AI ジャッジ</b>${sampleTag({ sample })}`);
+  const head = mk('div', 'jb-head', `<b>あなた vs ジャッジ</b>${sampleTag({ sample })}`);
   const q = mk('p', 'g-q', '今の技、審判はどう評価した？');
   const h = mk('p', 'g-hint', hint ? 'ここを見た？ ' + esc(hint) : '見たままで選んでね');
   const btns = mk('div', 'g-btns');
@@ -92,7 +92,7 @@ export function showGuess(box, { el, aiGoe, truth, sample, scoreFn, snd = () => 
     [...btns.children].forEach((c) => { c.disabled = true; }); go.hidden = true; snd('tick');
     const ti = bucketIdx(truth), ai = bucketIdx(aiGoe);
     const hit = gi === ti, diff = Math.abs(gi - ti);
-    out.innerHTML = [['あなた', GUESS_BUCKETS[gi].l, ''], ['AI ジャッジ', `${GUESS_BUCKETS[ai].l}<small>${sgnf(Math.round(aiGoe * 10) / 10)}</small>`, 'ai'], ['正解', `${GUESS_BUCKETS[ti].l}<small>出来栄え ${sgn(truth)}</small>`, 'truth']].map(([l, v, c]) => `<div class="gcard ${c}"><small>${l}</small><b>${v}</b></div>`).join('');
+    out.innerHTML = [['あなた', GUESS_BUCKETS[gi].l, ''], ['ジャッジ', `${GUESS_BUCKETS[ai].l}<small>${sgnf(Math.round(aiGoe * 10) / 10)}</small>`, 'ai'], ['正解', `${GUESS_BUCKETS[ti].l}<small>出来栄え ${sgn(truth)}</small>`, 'truth']].map(([l, v, c]) => `<div class="gcard ${c}"><small>${l}</small><b>${v}</b></div>`).join('');
     const cs = [...out.children]; cs.forEach((c) => c.classList.add('shut'));
     for (const c of cs) { if (!instant) await sleep(420); c.classList.remove('shut'); c.classList.add('open'); snd('click'); }
     const msg = mk('div', 'g-msg ' + (hit ? 'hit' : diff === 1 ? 'near' : 'miss'), hit ? '大当たり！' : diff === 1 ? '惜しい！となり' : '審判はこう見た');
