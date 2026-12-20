@@ -142,17 +142,23 @@ export const CPU_PAIR = {
 };
 
 // ---------- 解放（アンロック）----------
-// 最初は、ここに挙げていない要素がすべて使える（7 種類それぞれに選択肢があり、最初からショートを組める）。
+// 最初は、ここに挙げていない要素が使える。7 種類それぞれに入門の選択肢がある（レベル 1〜2、ダブルのトウループとサルコウ）。
+// ショートで使えない比べる用の技（グループ5リフト・連続ジャンプ・後ろ向きデススパイラル）は、決まりを学ぶために最初から置く。
+// 条件は試算に合わせてある（入門の構成で合計 50〜60 点、技術点 19〜27 点。上の段の技を足すほど技術点が伸びる）
 // UNLOCKS[i] = { key, label: 表示名, ids: 解放される要素, condition: 条件の日本語, test(stats) → boolean }
 // stats = { plays, bestTotal, bestTES, bestPCS, perfectCount, noFallRuns }
+const LVS = (fams, n) => fams.map((f) => f + n);
+const LV_FAMS = ['3Li', '2Tw', 'PCoSp', 'FiDs', 'StSq'];
 export const UNLOCKS = [
-  { key: 'lv4', label: 'レベル4（リフト・ダブルツイスト・スピン・デススパイラル・ステップ）', ids: ['3Li4', '2Tw4', 'PCoSp4', 'FiDs4', 'StSq4'], condition: '演技を 2 回終える', test: (s) => s.plays >= 2 },
-  { key: '3Lo', label: 'トリプルループ', ids: ['3Lo'], condition: '転倒なしで演技を 1 回終える', test: (s) => s.noFallRuns >= 1 },
-  { key: '3LoTh', label: 'スロー トリプルループ', ids: ['3LoTh'], condition: 'タイミングで「パーフェクト」を通算 3 回', test: (s) => s.perfectCount >= 3 },
-  { key: '3Tw', label: 'トリプルツイスト', ids: ['3Tw1', '3Tw2', '3Tw3', '3Tw4'], condition: '合計点 50 点以上を出す', test: (s) => s.bestTotal >= 50 },
-  { key: '3F', label: 'トリプルフリップ・スロー トリプルフリップ', ids: ['3F', '3FTh'], condition: '技術点 30 点以上を出す', test: (s) => s.bestTES >= 30 },
-  { key: '3Lz', label: 'トリプルルッツ・スロー トリプルルッツ', ids: ['3Lz', '3LzTh'], condition: '演技構成点 26 点以上を出す', test: (s) => s.bestPCS >= 26 },
-  { key: '3ATh', label: 'スロー トリプルアクセル', ids: ['3ATh'], condition: '合計点 60 点以上、かつ転倒なしで 2 回終える', test: (s) => s.bestTotal >= 60 && s.noFallRuns >= 2 },
+  { key: 'sp_lv3', label: 'レベル3（リフト・ダブルツイスト・スピン・デススパイラル・ステップ）', ids: LVS(LV_FAMS, 3), condition: '演技を 1 回終える', test: (s) => s.plays >= 1 },
+  { key: 'sp_dbl', label: 'ダブルのループ・フリップ・ルッツ・アクセル（ジャンプとスロー）', ids: ['2Lo', '2F', '2Lz', '2A', '2LoTh', '2FTh', '2LzTh', '2ATh'], condition: '転倒なしで演技を 1 回終える', test: (s) => s.noFallRuns >= 1 },
+  { key: 'sp_lv4', label: 'レベル4（リフト・ダブルツイスト・スピン・デススパイラル・ステップ）', ids: LVS(LV_FAMS, 4), condition: '演技を 3 回終え、技術点 26 点以上を出す', test: (s) => s.plays >= 3 && s.bestTES >= 26 },
+  { key: 'sp_3TS', label: 'トリプルトウループ・トリプルサルコウ（ジャンプとスロー）', ids: ['3T', '3S', '3TTh', '3STh'], condition: '技術点 28 点以上を出す', test: (s) => s.bestTES >= 28 },
+  { key: 'sp_3Lo', label: 'トリプルループ・スロー トリプルループ', ids: ['3Lo', '3LoTh'], condition: 'タイミングで「パーフェクト」を通算 5 回', test: (s) => s.perfectCount >= 5 },
+  { key: 'sp_3Tw', label: 'トリプルツイスト', ids: ['3Tw1', '3Tw2', '3Tw3', '3Tw4'], condition: '合計点 62 点以上を出す', test: (s) => s.bestTotal >= 62 },
+  { key: 'sp_3F', label: 'トリプルフリップ・スロー トリプルフリップ', ids: ['3F', '3FTh'], condition: '技術点 32 点以上を出す', test: (s) => s.bestTES >= 32 },
+  { key: 'sp_3Lz', label: 'トリプルルッツ・スロー トリプルルッツ', ids: ['3Lz', '3LzTh'], condition: '技術点 35 点以上、かつ転倒なしで 2 回終える', test: (s) => s.bestTES >= 35 && s.noFallRuns >= 2 },
+  { key: 'sp_3ATh', label: 'スロー トリプルアクセル', ids: ['3ATh'], condition: '合計点 68 点以上、かつ転倒なしで 3 回終える', test: (s) => s.bestTotal >= 68 && s.noFallRuns >= 3 },
 ];
 const LOCKED_IDS = UNLOCKS.flatMap((u) => u.ids);
 export const INITIAL_UNLOCKED = ELEMENTS.map((e) => e.id).filter((id) => !LOCKED_IDS.includes(id));

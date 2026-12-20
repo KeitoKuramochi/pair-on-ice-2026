@@ -138,7 +138,7 @@ import { createCoachRoom } from './ui/coachroom.js';
     for (const p of ps) { assert(spJudge(p.list).ok, p.name); assert(p.list.every((e) => !locked(e.id))); }
     assert(spJudge(CR.build((ev) => ev.exp)).ok);
     for (const bad of [['3T+2T', '5ALi3', '3T', '3S', 'BiDs4', 'StSq3', 'StSq4'], ['3T', '3S', '3Lo', '2T', '2S', '2Lo', '2F'], ['5RLi4', '2Tw3', '2STh', '2T', 'PCoSp3', 'BiDs4', 'StSq3']]) {
-      const f = CR.fixed(bad); assert(spJudge(f).ok, f.join()); assert(f.every((id) => !locked(id)));
+      const f = CR.fixed(bad); assert(spJudge(f).ok, f.join()); assert(f.every((id) => !locked(id) || bad.includes(id)));   // 足す技は解放済みだけ
     }
     const f2 = CR.fixed(['5ALi3', null, '3T+2T', null, null, null, null]); assert(f2.filter(Boolean).length === 2 && spJudge(f2.filter(Boolean)).items.every((x) => x.status === 'ok'));
   }
