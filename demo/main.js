@@ -331,6 +331,8 @@ function setPick(id) {
   renderBuilder();
   CR.onAdd(e, old ? { replaced: old } : undefined);
 }
+// 技を選ぶ基準になる 3 つの数字
+const stLine = e => `<span>基礎点 <b>${e.bv.toFixed(2)}</b></span><span>成功率 <b>${Math.round(e.rate * 100)}</b>%</span><span>体力 <b>${e.stamina}</b></span>`;
 function optCard(f) {
   const cur = slots.map(elById).find(x => x && famById(x.id) === f);
   const ch = choices(f), allLock = famVars(f).every(e => isLocked(e.id));
@@ -339,7 +341,11 @@ function optCard(f) {
     `<div class="otop"><b>${f.label}</b>${f.sp ? '' : '<span class="spng" title="ショートでは使えない">SP 外</span>'}<button class="q" type="button" aria-label="${f.label}をくわしく見る">?</button></div>
      ${allLock ? `<p class="ecnd">${condText(lockOf(famVars(f)[0].id))}で使える</p>`
       : ch.length ? `<div class="dsel">${ch.map(x => `<button type="button" data-id="${x.el.id}" class="${cur && cur.id === x.el.id ? 'on' : ''}${x.locked ? ' lk' : ''}" title="${x.locked ? condText(lockOf(x.el.id)) + 'で使える' : x.el.name}">${x.label}</button>`).join('')}</div>`
-      : `<p class="odesc">${f.desc}</p>`}`);
+      : `<p class="odesc">${f.desc}</p>`}
+     ${allLock ? '' : `<p class="ost">${stLine(cur || base)}</p>`}`);
+  const st = c.querySelector('.ost');
+  c.querySelectorAll('.dsel button').forEach(b => { b.onmouseenter = b.onfocus = () => { if (st) st.innerHTML = stLine(elById(b.dataset.id)); }; });
+  c.onmouseleave = () => { if (st) st.innerHTML = stLine(cur || base); };
   c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); EI.open(cur || base); };
   c.querySelectorAll('.dsel button').forEach(b => b.onclick = ev => { ev.stopPropagation(); setPick(b.dataset.id); });
   c.onclick = () => { if (allLock) { A.play('miss'); toast(`${f.label} は <b>${condText(lockOf(famVars(f)[0].id))}</b>`, 2400); return; } setPick(base.id); };
@@ -369,6 +375,10 @@ function renderPick() {
     box.append(row);
   });
   void jd;
+  const l = slots.filter(Boolean).map(elById), bv = l.reduce((a, e) => a + e.bv, 0), used = l.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
+  $('#b-est').innerHTML = `<span class="bsum">基礎点の合計 <b>${bv.toFixed(1)}</b></span><span class="bsum">体力 残り <b class="${left < 15 ? 'low' : ''}">${left}</b> / 100</span>
+    <i class="bbar"><i style="width:${Math.max(0, left)}%" class="${left < 15 ? 'low' : ''}"></i></i>
+    <small>${!l.length ? '技を選ぶと、ここに合計が出る。基礎点が高い技ほど体力を使い、失敗もしやすい' : left < 15 ? '体力が足りなくなりそう。どこかのレベルを下げよう' : '体力が 40 を切ると、そのあとの技は失敗しやすくなる'}</small>`;
 }
 function renderOrder() {
   const box = $('#od-list'); box.innerHTML = '';
@@ -389,7 +399,7 @@ function renderBuilder() {
   const n = slots.filter(Boolean).length, all = n >= PROGRAM_SIZE;
   if (!all) bStep = 'pick';
   const pick = bStep === 'pick';
-  $('#tp-list').hidden = !pick; $('#od-list').hidden = pick; $('#b-est').hidden = pick; $('#btn-back-pick').hidden = pick;
+  $('#tp-list').hidden = !pick; $('#od-list').hidden = pick; $('#b-est').hidden = false; $('#btn-back-pick').hidden = pick;
   $('#b-title').innerHTML = pick ? 'あなたのショート <small>7 種類から 1 つずつ選ぶ</small>' : '演技の順番 <small>↑↓ で入れ替え</small>';
   $('#btn-auto-order').hidden = pick;
   const nb = $('#btn-next');
