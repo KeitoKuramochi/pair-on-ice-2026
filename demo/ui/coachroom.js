@@ -2,35 +2,9 @@
 // 口調は関西弁、一人称は「ワイ」。点数の数字はルール（data.js）の値だけを使う。
 // 使い方: const C = createCoachRoom({ ... }); C.open(); C.onAdd(el); C.onRemove(el); C.explain(el); C.ask(q)
 
-const TYPE_JA = { jump: 'ジャンプ', throw: 'スロー', twist: 'ツイスト', lift: 'リフト', spin: 'スピン', deathspiral: 'デススパイラル', step: 'ステップ' };
-const ALL_TYPES = Object.keys(TYPE_JA);
-// 種類ごとの説明（ペア競技の一般的な説明）。見どころは観戦ノートの see で続けて言うので、ここには書かない
-const TYPE_ABOUT = {
-  jump: '2 人が並んで、同時に同じジャンプを跳ぶ技や',
-  throw: '男性が女性を投げ上げて、女性が空中で回って 1 人で降りる技や。高さと距離が出ると迫力があるけど、着氷で転びやすい',
-  twist: '男性が女性を真上に投げ上げて、女性が空中で回転し、男性が受け止めて降ろす技や',
-  lift: '男性が女性を頭の上まで持ち上げて、氷の上を進みながら回る技や。ペアでいちばん基礎点が高い',
-  spin: '2 人が組んで、同じ場所で回る技や',
-  deathspiral: '男性が軸になって回り、女性が片足のエッジだけで氷すれすれまで体を倒して円を描く技や',
-  step: '2 人で細かい足さばきを続けながら、リンクを大きく使って進む技や',
-};
-const TYPE_WORDS = { jump: /ジャンプ/, throw: /スロー/, twist: /ツイスト/, lift: /リフト/, spin: /スピン/, deathspiral: /デス|スパイラル/, step: /ステップ/ };
-const pct = (x) => Math.round(x * 100);
-const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
+import { TYPE_JA, ALL_TYPES, TYPE_ABOUT, WHAT_Q, pct, f2, REAL, GAME, kansai, findTopic, askAIWithTimeout, fallbackAnswer, cleanAnswer } from './coachask.js';
+export { kansai };
 const pick = (a, seed) => a[Math.abs(seed | 0) % a.length];
-const REAL = '<span class="real">本番でも使える</span>';
-const GAME = '<span class="gameonly">ゲームだけ</span>';
-
-// 標準語の答え（ルールの答え）を、ゆるく関西弁に寄せる
-export function kansai(t) {
-  return String(t || '')
-    .replace(/ではありません/g, 'ちゃうで').replace(/じゃありません/g, 'ちゃうで')
-    .replace(/ありません/g, 'あらへん').replace(/できません/g, 'できへん').replace(/いけません/g, 'あかん')
-    .replace(/でしょう/g, 'やろ').replace(/ですね/g, 'やな').replace(/ですよ/g, 'やで')
-    .replace(/です(?=[。！：:\n]|$)/g, 'や').replace(/ください/g, 'な')
-    .replace(/なります/g, 'なるで').replace(/あります/g, 'あるで').replace(/できます/g, 'できるで').replace(/います/g, 'おるで')
-    .replace(/されます/g, 'されるで').replace(/見ます/g, '見るで');
-}
 
 export function createCoachRoom(o) {
   // o: { $, els(), slots(), setSlots(ids), size, elById, isLocked, stamFactor, speak, talk(sec), point(sec), askAI(q, ctx), watchPoints(el) }
@@ -196,9 +170,8 @@ export function createCoachRoom(o) {
   }
   async function ask(q) {
     q = String(q || '').trim(); if (!q) return;
-    const named = o.els().find((e) => q.includes(e.name) || q.includes(e.id));
-    const ty = named ? null : ALL_TYPES.find((t) => TYPE_WORDS[t].test(q));
-    if (ty && /何|なに|どんな|って|とは|教えて/.test(q)) {
+    const { named, type: ty } = findTopic(q, o.els());
+    if (ty && WHAT_Q.test(q)) {
       const list = o.els().filter((e) => e.type === ty);
       const can = list.filter((e) => !o.isLocked(e.id)), lock = list.filter((e) => o.isLocked(e.id));
       const nn = o.noteFor(ty); if (nn) setTimeout(() => o.learn(nn.id), 50);
@@ -211,10 +184,8 @@ export function createCoachRoom(o) {
     if (/順番|並べ|並び/.test(q)) return say(TIPS[2](), { actions: [{ label: 'この構成どう？', fn: check }] });
     if (/体力|スタミナ|疲れ/.test(q)) return say(TIPS[1]());
     say('ちょっと待ってな…', { voice: false });
-    let a = null;
-    try { a = await Promise.race([o.askAI(q, { el }), new Promise((r) => setTimeout(() => r(null), 15000))]); } catch (e) {}
-    if (!a) a = el ? `${el.name}は、${el.desc}。基礎点は ${f2(el.bv)} や。` : 'うーん、それはワイにもよう分からん。技の名前を入れて聞いてみてな。';
-    say(kansai(String(a).replace(/\s*\[K\d+\]/g, '')));
+    const a = (await askAIWithTimeout(o.askAI, q, { el })) || fallbackAnswer(el);
+    say(cleanAnswer(a));
   }
   function open() {
     nTalk = 0;

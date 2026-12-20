@@ -8,6 +8,7 @@ import { D2R, clamp, lerp, smooth, wrap180, wrapPi, mulberry32 } from './scene/u
 import { NK, mixPose, createSkater } from './scene/rig.js';
 import { createWorld, RR } from './scene/world.js';
 import { createRoom } from './scene/room.js';
+import { createLessonRink } from './scene/lessonrink.js';
 import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
 import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose } from './scene/choreo.js';
@@ -60,6 +61,9 @@ export function createScene(canvas) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  // レッスン（観客のいない明るい練習リンク）。'talk' はコーチと話す画角、'demo' はお手本を追う画角
+  const lesson = createLessonRink(scene, { world, renderer, bloom, arenaLights });
+  let lessonView = 'talk';
 
   // ---- スケーター ----
   function makePair(kind) {
@@ -214,7 +218,7 @@ export function createScene(canvas) {
   // ---- 1 フレームぶんの進行 ----
   function evalFrame(dt) {
     const M = sts.man, W = sts.woman;
-    if (mode === 'perform' && !kcOn) {
+    if ((mode === 'perform' || mode === 'lesson') && !kcOn) {
       if (!running && queue.length) startNext();
       if (running && running.kind === 'el') {
         const ctx = running.ctx, el = ctx.el;
@@ -301,21 +305,28 @@ export function createScene(canvas) {
   const _cv = new THREE.Vector3();
   function updateCoach(dt) {
     // コーチは作戦室だけに出す（リンクの場面では出さない）
-    if (!co.ready || mode !== 'room') { coach.root.visible = false; return; }
+    if (!co.ready || (mode !== 'room' && mode !== 'lesson')) { coach.root.visible = false; return; }
     coach.root.visible = true;
     co.talk = Math.max(0, co.talk - dt);
     const talk = Math.min(1, co.talk * 2);
     let kind, x, z, yaw;
     if (mode === 'result' || kcOn) { kind = 'sit'; x = 1.6; z = -8.2; yaw = -8; }
     else if (mode === 'room') { kind = 'stand'; x = room.coach.x; z = room.coach.z; yaw = room.coach.yaw + co.turn; }
+    else if (mode === 'lesson') { kind = 'stand'; x = lesson.coach.x; z = lesson.coach.z; yaw = lesson.coach.yaw + co.turn; }
     else if (mode === 'select') { kind = 'stand'; x = 1.55; z = 0.55; yaw = -35; }
     // 演技中: 奥の長辺のボード（氷の端 z=-RR、ボード厚 0.22）の外側に立ち、ボードに手をかけて見守る。
     // 正面の審判席カメラからは選手の奥に小さく映り、中継カメラにはときどき入る位置
     else { kind = 'boards'; x = -6.5; z = -(RR + 0.22 + 0.2); yaw = 0; }
-    coach.applyPose(coachPose(kind, time, { talk, cheer: cheer && kind !== 'boards', point: mode === 'room' ? co.point : 0 }));
+    coach.applyPose(coachPose(kind, time, { talk, cheer: cheer && kind !== 'boards', point: mode === 'room' || mode === 'lesson' ? co.point : 0 }));
     coach.place(x, z, { yaw, lift: -0.085 });
     coach.look.w = 0.75;
     if (mode === 'perform' || kind === 'boards') coach.look.t.set((man.root.position.x + woman.root.position.x) / 2, 1.0, (man.root.position.z + woman.root.position.z) / 2);
+    else if (mode === 'lesson') {
+      // 説明中はカメラ（見ている人）を見る。指さすときとお手本の間は選手を見る
+      co.point = Math.max(0, co.point - dt * 0.5); co.turn += ((co.point > 0 ? 25 : 0) - co.turn) * Math.min(1, dt * 3);
+      if (co.point > 0.3 || lessonView === 'demo') coach.look.t.set((man.root.position.x + woman.root.position.x) / 2, 1.1, (man.root.position.z + woman.root.position.z) / 2);
+      else coach.look.t.copy(camera.position);
+    }
     else if (mode === 'room') { co.point = Math.max(0, co.point - dt * 0.5); co.turn += ((co.point > 0 ? -8 : 0) - co.turn) * Math.min(1, dt * 3); if (co.point > 0.9) coach.look.t.set(room.board.x + 0.4, room.board.y, 0.2); else coach.look.t.copy(camera.position); }
     else if (talk > 0 || kind === 'sit') coach.look.t.copy(camera.position);
     else coach.look.t.set(0, 1.4, 0);
@@ -374,6 +385,8 @@ export function createScene(canvas) {
     } else if (mode === 'title') {
       const a = time * 0.14, r = 28 + 4 * Math.sin(time * 0.2);
       want.set(Math.sin(a) * r, 8.5 + 2.5 * Math.cos(time * 0.17), Math.cos(a) * r); look.set(0, 2.6, 0); kPos = 2; kLook = 3;
+    } else if (mode === 'lesson' && lessonView === 'talk') {
+      want.copy(lesson.cam.pos); want.x += Math.sin(time * 0.19) * 0.06; want.y += Math.sin(time * 0.29) * 0.025; look.copy(lesson.cam.look); kPos = 3; kLook = 3;
     } else if (mode === 'room') {
       want.copy(room.cam.pos); want.x += Math.sin(time * 0.21) * 0.04; want.y += Math.sin(time * 0.33) * 0.02; look.copy(room.cam.look); kPos = 3; kLook = 3;
     } else if (mode === 'select') {
@@ -420,7 +433,7 @@ export function createScene(canvas) {
       kPos = kp; kLook = kl; fovT = 28;
       if (faceCutStart) { camState.pos.copy(want); camState.look.copy(look); faceCutStart = false; }
     }
-    let fovGoal = faceOn ? 28 : mode === 'room' ? room.cam.fov : (mode === 'select' ? 36 : (mode === 'perform' ? fovT : 42));
+    let fovGoal = faceOn ? 28 : mode === 'room' ? room.cam.fov : mode === 'lesson' ? (lessonView === 'talk' ? lesson.cam.fov : fovT) : (mode === 'select' ? 36 : (mode === 'perform' ? fovT : 42));
     if (cine && !dbg.cam) {
       const r = cineCam(dtReal);
       if (r) { want.copy(r.pos); look.copy(r.look); kPos = r.kp; kLook = r.kl; fovGoal = r.fov; if (cine.snap) { camSnap = true; cine.snap = false; } }
@@ -445,7 +458,7 @@ export function createScene(canvas) {
       else if (dt > 1e-4) { const vx = (mx - prevMid.x) / dt, vz = (mz - prevMid.z) / dt; if (Math.hypot(vx, vz) > 0.8 && Math.hypot(vx, vz) < 12) heading += wrapPi(Math.atan2(vx, vz) - heading) * Math.min(1, dt * 4); prevMid.set(mx, 0, mz); }
       else prevMid.set(mx, 0, mz); }
     updateCamera(dtReal);
-    judge.update(mode === 'perform' && running && running.kind === 'el' ? running.ctx : null, dt);
+    judge.update((mode === 'perform' || mode === 'lesson') && running && running.kind === 'el' ? running.ctx : null, dt);
     if (world.screens.canvasSrc) world.screens.touch();
     tmp.set((man.root.position.x + woman.root.position.x) / 2, 0, (man.root.position.z + woman.root.position.z) / 2);
     const pxScale = (H_ * dprNow) / (2 * Math.tan(camera.fov * D2R / 2));
@@ -473,7 +486,7 @@ export function createScene(canvas) {
   let lastRealDt = 1 / 60;
   function renderScreen() {
     const sc = world.screens;
-    if (quality === 'low' || sc.canvasSrc || mode === 'room') return;
+    if (quality === 'low' || sc.canvasSrc || mode === 'room' || mode === 'lesson') return;
     placeScreenCam(lastRealDt * 2);
     const rf = world.refl.visible; world.refl.visible = false; sc.group_vis = false;
     const vis = sc.screens.map((x) => x.g.visible);
@@ -570,6 +583,8 @@ export function createScene(canvas) {
       return { board: { x: a.x, y: a.y, w: c.x - a.x, h: c.y - a.y }, head };
     },
     hasCoach() { return co.ready; },
+    // レッスンの画角: 'talk'（コーチと話す）| 'demo'（お手本を追う）
+    lessonView(v) { if ((v === 'talk' || v === 'demo') && v !== lessonView) { lessonView = v; camSnap = true; camState.side = 0; } return lessonView; },
     _coach() { const p = coach.root.position; return { vis: coach.root.visible, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), cine: cine && cine.name, mode }; },
     setFace(img) { pairs.player[playerKey()].setFace(img); api._faceImg = img; },
     setRole(r) {
@@ -578,13 +593,15 @@ export function createScene(canvas) {
       if (api._faceImg) pairs.player[playerKey()].setFace(api._faceImg);
     },
     setMode(m) {
-      if (!['title', 'select', 'perform', 'result', 'room'].includes(m) || m === mode) return;
+      if (!['title', 'select', 'perform', 'result', 'room', 'lesson'].includes(m) || m === mode) return;
       startBlend(0.5); mode = m; camSnap = true; cheer = false; endCine(); snapPose = true;
       if (kcOn) { kcOn = false; world.setKC(false); }
-      world.setMood(m === 'room' ? 'select' : m);
+      world.setMood(m === 'room' ? 'select' : m === 'lesson' ? 'perform' : m);
+      if (m !== 'lesson') lesson.show(false);
       showRoom(m === 'room');
+      if (m === 'lesson') { lesson.show(true); lessonView = 'talk'; co.turn = 0; }
       { const o = pairs[which]; o.man.root.visible = o.woman.root.visible = m !== 'room'; }
-      if (m === 'perform') {
+      if (m === 'perform' || m === 'lesson') {
         initPair();
       } else {
         for (const j of queue.splice(0)) j.resolve();
