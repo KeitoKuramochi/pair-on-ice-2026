@@ -326,37 +326,38 @@ function buildTabs() {
     const b = mk('button', v === filterT ? 'on' : '', l); b.onclick = () => { filterT = v; A.play('click'); buildTabs(); buildCards(); }; tabs.append(b);
   });
 }
+// 失敗しにくさ（成功率）を 3 段階で
+const level = r => r >= 0.85 ? ['s', '安定'] : r >= 0.72 ? ['m', 'ふつう'] : ['h', '難しい'];
 function cardEl(e) {
-  const lock = isLocked(e.id), u = UNLOCKS.find(x => x.id === e.id);
-  const c = mk('div', 'ecard' + (lock ? ' locked' : ''), `<button class="q" type="button" title="コーチに説明してもらう" aria-label="${e.name}をコーチに説明してもらう">?</button><span class="bvtag">${e.bv.toFixed(2)}</span><h4>${lock ? '<span class="lockg">LOCK</span>' : ''}${e.name}</h4>
-    <p>${lock ? condText(u) : (e.desc || '')}</p>
-    <div class="stat"><span>成功率</span><div class="mb"><i style="width:${Math.round(e.rate * 100)}%"></i></div><b>${Math.round(e.rate * 100)}%</b></div>
-    <div class="stat"><span>スタミナ</span><div class="mb"><i class="st" style="width:${Math.round(e.stamina / maxSt * 100)}%"></i></div><b>-${e.stamina}</b></div>`);
+  const lock = isLocked(e.id), u = UNLOCKS.find(x => x.id === e.id), [lv, lvT] = level(e.rate);
+  const c = mk('div', 'ecard' + (lock ? ' locked' : ''), `<i class="tband" style="--c:${tmeta(e.type).color}"></i>
+    <div class="etop"><span class="ety" style="--c:${tmeta(e.type).color}">${tmeta(e.type).label}</span><span class="eord"></span><button class="q" type="button" title="コーチに説明してもらう" aria-label="${e.name}をコーチに説明してもらう">?</button></div>
+    <h4>${e.name}</h4>
+    ${lock ? `<p class="ecnd">${condText(u)}で使える</p>` : `<div class="ebot"><b class="ept">${e.bv.toFixed(2)}<small>点</small></b><i class="lv lv-${lv}">${lvT}</i><span class="est">体力 ${e.stamina}</span></div>`}`);
   c.dataset.id = e.id; c.tabIndex = 0; c.setAttribute('role', 'button');
+  c.title = lock ? condText(u) : `${e.name}　基礎点 ${e.bv.toFixed(2)}・成功率 ${Math.round(e.rate * 100)}%・体力 ${e.stamina}`;
   c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); CR.explain(e); };
-  if (lock) { c.title = condText(u); c.onclick = () => { A.play('miss'); toast(`${e.name} は <b>${condText(u)}</b>`, 2400); }; }
+  if (lock) { c.onclick = () => { A.play('miss'); toast(`${e.name} は <b>${condText(u)}</b>`, 2400); }; }
   else {
-    c.draggable = true; c.onclick = () => addEl(e.id);
+    c.draggable = true; c.onclick = () => { const i = slots.indexOf(e.id); if (i >= 0) { slots[i] = null; A.play('move'); renderSlots(); CR.onRemove(e); } else addEl(e.id); };
     c.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'card:' + e.id); ev.dataTransfer.effectAllowed = 'copyMove'; };
   }
   c.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); c.onclick(); } };
   return c;
 }
+// 使える技は種類順に 1 つの一覧で全部見せる。使えない技は下にたたむ
 function buildCards() {
   const wrap = $('#cards'); wrap.innerHTML = '';
-  let list = ELEMENTS.filter(e => filterT === 'all' || e.type === filterT);
-  const key = { bv: (a, b) => b.bv - a.bv, rate: (a, b) => b.rate - a.rate, st: (a, b) => a.stamina - b.stamina }[sortK];
-  if (key) list = [...list].sort(key);
-  if (sortK === 'std' && filterT === 'all') {
-    for (const t of Object.keys(TYPES)) {
-      const es = list.filter(e => e.type === t); if (!es.length) continue;
-      const g = mk('div', 'cgroup', `<h3>${glyph(t)}${tmeta(t).label}</h3>`), grid = mk('div', 'cgrid');
-      es.forEach(e => grid.append(cardEl(e))); g.append(grid); wrap.append(g);
-    }
-  } else { const grid = mk('div', 'cgrid'); list.forEach(e => grid.append(cardEl(e))); wrap.append(grid); }
+  const order = Object.keys(TYPES), byType = (a, b) => order.indexOf(a.type) - order.indexOf(b.type) || a.bv - b.bv;
+  const can = ELEMENTS.filter(e => !isLocked(e.id)).sort(byType), lock = ELEMENTS.filter(e => isLocked(e.id)).sort(byType);
+  const grid = mk('div', 'cgrid'); can.forEach(e => grid.append(cardEl(e))); wrap.append(grid);
+  if (lock.length) {
+    const d = mk('details', 'rb-locked', `<summary>まだ使えない技（${lock.length}）<small>条件を満たすと使えるようになる</small></summary>`);
+    const g2 = mk('div', 'cgrid'); lock.forEach(e => g2.append(cardEl(e))); d.append(g2); wrap.append(d);
+  }
   markUsed();
 }
-function markUsed() { $$('.ecard').forEach(c => c.classList.toggle('used', !allowDup && slots.includes(c.dataset.id))); }
+function markUsed() { $$('.ecard').forEach(c => { const i = slots.indexOf(c.dataset.id); c.classList.toggle('used', !allowDup && i >= 0); const o = c.querySelector('.eord'); if (o) o.textContent = i >= 0 ? `${i + 1} 番目` : ''; }); }
 $('#sort').onchange = e => { sortK = e.target.value; A.play('click'); buildCards(); };
 
 function addEl(id) {
@@ -370,9 +371,9 @@ function renderSlots() {
   slots.forEach((id, i) => {
     const e = id ? elById(id) : null;
     const s = mk('div', 'slot' + (e ? ' full' : ''), e
-      ? `<span class="no">${i + 1}</span><span class="x">×</span>${glyph(e.type)}<span class="nm">${e.name}</span><span class="sb">${e.bv.toFixed(2)}</span>`
-      : `<span class="no">${i + 1}</span><span class="empty">空き</span>`);
-    if (e) { s.style.setProperty('--c', tmeta(e.type).color); s.style.setProperty('--rot', (((i * 37) % 5) - 2) * 0.6 + 'deg'); }
+      ? `<span class="no">${i + 1}</span><span class="x" aria-hidden="true">×</span><span class="nm">${e.name}</span><span class="sb">${e.bv.toFixed(2)}</span>`
+      : `<span class="no">${i + 1}</span><span class="empty">＋</span>`);
+    if (e) s.style.setProperty('--c', tmeta(e.type).color);
     s.tabIndex = 0; s.setAttribute('role', 'listitem'); s.setAttribute('aria-label', e ? `${i + 1}番 ${e.name}。Enterで外す` : `${i + 1}番 空き`);
     const remove = () => { if (slots[i]) { const old = elById(slots[i]); slots[i] = null; A.play('move'); focusSlot = i; renderSlots(); CR.onRemove(old); } };
     s.onclick = remove;
@@ -411,6 +412,7 @@ function updateForecast() {
   els.forEach(e => { const before = run; run -= e.stamina; const l = run < 15 ? 'high' : run < 35 ? 'mid' : 'low'; const i = mk('i', l); i.style.width = Math.max(0, Math.min(e.stamina, before)) + '%'; i.title = e.name; bar.append(i); });
   $('#need').textContent = Math.max(0, PROGRAM_SIZE - els.length);
   $('#btn-perform').disabled = els.length < PROGRAM_SIZE;
+  $('#btn-perform').textContent = els.length < PROGRAM_SIZE ? `あと ${PROGRAM_SIZE - els.length} つ選んだら 演技スタート` : '演技スタート';
 }
 function autoFill() {
   const pool0 = usableEls(); let best = null, bs = -1e9;

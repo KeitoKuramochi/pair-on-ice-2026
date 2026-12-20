@@ -123,7 +123,7 @@ export function createRoom(scene) {
   R.lights = [amb, key, fill];
 
   // カメラと人の位置
-  R.cam = { pos: new THREE.Vector3(0.35, 1.55, 3.7), look: new THREE.Vector3(-0.05, 1.38, 0), fov: 40 };
+  R.cam = { pos: new THREE.Vector3(0.35, 1.62, 3.7), look: new THREE.Vector3(-0.05, 1.5, 0), fov: 40 };
   R.coach = { x: 0.88, z: 1.75, yaw: -22 };
   return R;
 }

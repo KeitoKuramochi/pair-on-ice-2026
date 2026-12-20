@@ -105,7 +105,7 @@ export function createCoachRoom(o) {
   // ---- 場面ごとのせりふ ----
   function next() {
     const l = cur(), n = o.size - l.length, ev = evaluate(l);
-    if (!l.length) return say('ほな作戦立てよか。今日のショートで滑る技を <b>7 つ</b>、このボードに並べるんや。\n左下の棚から技をクリックしたら、ボードに貼れるで。迷ったら「おすすめの構成」から選んでもええ。',
+    if (!l.length) return say('ほな作戦立てよか。今日のショートで滑る技を <b>7 つ</b>選んで、順番を決めるんや。\n左の一覧で技をクリックしたら演技に入るで。迷ったら「おすすめの構成」から選んでもええ。',
       { point: true, actions: [{ label: 'おすすめを見せて', fn: rec }, { label: 'まず何から選ぶ？', fn: firstPick }] });
     if (n > 0) {
       const miss = ev.missing.slice(0, 3).map((t) => TYPE_JA[t]).join('・');
@@ -116,11 +116,11 @@ export function createCoachRoom(o) {
   function firstPick() {
     const l = o.els().filter((e) => !o.isLocked(e.id) && e.type === 'lift').sort((a, b) => b.bv - a.bv)[0];
     say(`最初は<b>リフト</b>がおすすめや。基礎点がいちばん高くて、しかも成功率も高い。${l ? `いま使えるのは「${l.name}」（基礎点 ${f2(l.bv)}、成功率 ${pct(l.rate)}%）。` : ''}\n大きい技を先に決めて、残りで体力を配る。これが作戦の立て方や。`,
-      { actions: l ? [{ label: `「${l.name}」を貼る`, fn: () => o.add(l.id) }] : [] });
+      { actions: l ? [{ label: `「${l.name}」を入れる`, fn: () => o.add(l.id) }] : [] });
   }
   function rec() {
     const ps = presets();
-    say('ワイのおすすめは 3 つや。押したらボードに貼るで（今の並びは消える）。', {
+    say('ワイのおすすめは 3 つや。押したらその構成に入れ替えるで（今の並びは消える）。', {
       actions: ps.map((p) => { const ev = evaluate(p.list); return { label: `${p.name}<small>期待 ${f2(ev.exp)} 点・体力 ${Math.max(0, ev.rawLeft)} 残る</small>`, fn: () => applyPreset(p) }; }),
     });
   }
@@ -178,7 +178,7 @@ export function createCoachRoom(o) {
     lastEl = el;
     const wp = (o.watchPoints(el) || []).slice(0, 2);
     const acts = [];
-    if (!o.isLocked(el.id) && !o.slots().includes(el.id)) acts.push({ label: 'ボードに貼る', fn: () => o.add(el.id) });
+    if (!o.isLocked(el.id) && !o.slots().includes(el.id)) acts.push({ label: '演技に入れる', fn: () => o.add(el.id) });
     if (wp.length) acts.push({ label: '見るとこは？', fn: () => say(`「${el.name}」で見るとこは、${wp.map((w, i) => `<b>${i + 1}.</b> ${w}`).join('　')}。演技のあと「見直す」でも確かめられるで。`) });
     say(`「<b>${el.name}</b>」は、${kansai(el.desc)}。基礎点 <b>${f2(el.bv)}</b>、成功率 ${pct(el.rate)}%、体力は ${el.stamina} 使う。${el.tips ? '\nコツは、' + kansai(el.tips.split('。')[0]) + '。' : ''}`, { actions: acts });
   }
@@ -208,7 +208,7 @@ export function createCoachRoom(o) {
     const l = cur();
     if (!l.length) return next();
     if (l.length < o.size) return say(`おかえり。続きからやな。あと <b>${o.size - l.length} つ</b>や。`, { actions: [{ label: '次は何をする？', fn: next }, { label: 'おすすめを見せて', fn: rec }] });
-    say('前の構成がボードに残ってるで。このまま行くか、ワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }, { label: 'おすすめを見せて', fn: rec }] });
+    say('前の構成が残ってるで。このまま行くか、ワイが見たろか？', { actions: [{ label: 'この構成どう？', fn: check }, { label: 'おすすめを見せて', fn: rec }] });
   }
   return { say, open, next, rec, tips, check, onAdd, onRemove, explain, ask, evaluate };
 }
