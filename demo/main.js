@@ -6,6 +6,7 @@ import * as BC from './ui/bc.js';
 import * as LU from './ui/labui.js';
 import { createCoachRoom } from './ui/coachroom.js';
 import { createNotes, noteFor } from './ui/notes.js';
+import { createLesson } from './ui/lesson.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -441,6 +442,8 @@ const CR = createCoachRoom({
 });
 $('#rb-coach .rb-asks').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.play('click'); ({ next: CR.next, rec: CR.rec, tips: CR.tips, check: CR.check, watch: CR.watch, notes: openNotes })[b.dataset.c]?.(); };
 $('#rb-ask').onsubmit = e => { e.preventDefault(); const q = $('#rb-q').value; $('#rb-q').value = ''; A.play('click'); CR.ask(q); };
+/* ---- パーソナルレッスン（画面・ボタンは ui/lesson.js が足す）---- */
+createLesson({ $, S, A, goto, els: ELEMENTS, notes: notesBook, speak: t => speak(t), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
 // 3D のホワイトボードとコーチの頭の位置に、HTML を合わせる
 let roomRaf = 0;
 function roomSync() {

@@ -1,0 +1,54 @@
+/* パーソナルレッスン（ui/lesson.js）。見た目は作戦室（style.css の .rb-*）にそろえる */
+body[data-screen=lesson] #glitter{display:none}
+body[data-screen=lesson] #vignette{opacity:.25}
+#s-lesson.ls{display:block;padding:0}
+
+/* 左: 技の一覧 */
+.ls-left{position:absolute;left:18px;top:18px;bottom:18px;width:min(30vw,380px);padding:14px 16px;display:flex;flex-direction:column;gap:12px;transition:transform .45s ease,opacity .35s}
+.ls-left .rb-h{flex-direction:column;align-items:flex-start;gap:2px}
+.ls-left #ls-back{white-space:nowrap;flex:none}
+.ls-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.ls-grp h3{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px;color:var(--ice2)}
+.ls-grp h3 .ls-ty{font:800 14.5px var(--font);color:var(--ice);background:none;border:0;padding:0 0 0 10px;border-left:4px solid var(--c);cursor:pointer;text-align:left}
+.ls-grp h3 .ls-ty:hover,.ls-grp h3 .ls-ty.on{color:var(--gold2)}
+.ls-els{display:flex;flex-direction:column;gap:5px}
+.ls-watch .ls-els{display:grid;grid-template-columns:1fr 1fr}
+.ls-it{font:700 14px var(--font);color:var(--ice);text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.ls-it small{margin-left:auto;font:700 12px var(--num);color:var(--mute);white-space:nowrap}
+.ls-it:hover{border-color:var(--gold)}
+.ls-it.on{background:rgba(245,194,66,.16);border-color:var(--gold);color:var(--gold2)}
+.ls-ok{font-style:normal;font-size:11px;font-weight:800;color:var(--on-gold);background:var(--gold);border-radius:4px;padding:0 6px;white-space:nowrap}
+.ls-it .ls-ok{margin-left:auto}
+
+/* コーチの吹き出し: 一覧とコーチの間に置き、しっぽをコーチの頭へ向ける（top と --tt は lesson.js が合わせる） */
+#s-lesson .rb-say{left:calc(min(30vw,380px) + 40px);right:auto;width:min(410px,calc(100vw - min(30vw,380px) - 470px));top:90px;transform:none;transition:left .4s,top .25s,width .4s}
+#s-lesson .rb-say::after{left:auto;right:-14px;bottom:auto;top:var(--tt,40px);border:14px solid transparent;border-left-color:#fffdf7;border-right:0}
+#s-lesson .rb-say.notail::after{display:none}
+#s-lesson .rb-text{max-height:min(44vh,380px)}
+#s-lesson .rb-acts button.main{background:#16285e;color:#fff}
+#s-lesson .rb-acts button.main:hover{background:#2a4290}
+
+/* 見るポイント（お手本のあいだ上に出す） */
+.ls-see{position:absolute;left:50%;top:18px;transform:translateX(-50%);max-width:min(720px,60vw);padding:10px 22px;border-radius:12px;text-align:center;
+  background:rgba(6,14,40,.86);border:2px solid var(--gold);box-shadow:0 10px 30px rgba(0,6,24,.45);display:flex;flex-direction:column;gap:2px}
+.ls-see[hidden]{display:none}
+.ls-see small{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--gold)}
+.ls-see b{font-size:20px;line-height:1.4;color:#fff}
+.ls-see.pulse{animation:lsPulse 1.6s ease-out 2}
+@keyframes lsPulse{0%{box-shadow:0 0 0 0 rgba(245,194,66,.7)}100%{box-shadow:0 0 0 22px rgba(245,194,66,0)}}
+
+/* お手本の操作 */
+.ls-bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px;padding:10px 14px;width:max-content;max-width:calc(100vw - 36px)}
+.ls-bar-name{font-size:15px;color:var(--gold2);margin-right:4px}
+.ls-bar .ib{font-weight:800;font-size:14px;color:var(--ice);cursor:pointer;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);padding:8px 14px;min-height:38px}
+.ls-bar .ib.main{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--on-gold);border:0}
+.ls-bar .ib[aria-pressed=true]{background:var(--ice);color:var(--navy);border-color:#fff}
+
+/* お手本のあいだは一覧と質問欄を下げ、吹き出しは左上に小さく */
+#s-lesson.demo .ls-left{transform:translateX(calc(-100% - 30px));opacity:0;pointer-events:none}
+#s-lesson.demo .rb-coach{display:none}
+#s-lesson.demo .ls-bar{display:flex}
+#s-lesson.demo .rb-say{left:18px;top:110px !important;width:340px;font-size:14.5px;padding:10px 14px}
+#s-lesson.demo .rb-say::after{display:none}
+#s-lesson .notes-pane{z-index:30}
+.ls-hint{margin:0;font-size:13px;color:var(--ice2)}
