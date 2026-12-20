@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { D2R, clamp, lerp, smooth, wrap180, wrapPi, mulberry32 } from './scene/util.js';
 import { NK, mixPose, createSkater } from './scene/rig.js';
 import { createWorld } from './scene/world.js';
+import { createRoom } from './scene/room.js';
 import { loadBodies, attachBody } from './scene/body.js';
 import { createJudge } from './scene/judge.js';
 import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose } from './scene/choreo.js';
@@ -41,6 +42,16 @@ export function createScene(canvas) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 200);
   const world = createWorld(scene, renderer);
+  // 作戦室（演技をつくる画面）。入るときはリンク・リンクの照明・霧を外す
+  const room = createRoom(scene);
+  const arenaLights = scene.children.filter((o) => o.isLight);
+  const arenaBg = scene.background, arenaFog = scene.fog;
+  function showRoom(on) {
+    room.group.visible = on; world.group.visible = !on;
+    arenaLights.forEach((l) => { l.visible = !on; });
+    scene.background = on ? new THREE.Color(0xd9dde6) : arenaBg; scene.fog = on ? null : arenaFog;
+    if (on) { bloom._s ??= bloom.strength; bloom.strength = 0.05; } else if (bloom._s != null) bloom.strength = bloom._s;
+  }
   const scrCam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 200);
 
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: (window.devicePixelRatio || 1) > 1 ? 0 : 2 });
@@ -68,7 +79,7 @@ export function createScene(canvas) {
   // コーチ（人体モデルが読めたときだけ出す）
   const coach = createSkater({ name: 'coach', build: 'man', scale: 0.92, seed: 7, skinHex: '#e0b896', palette: { suit: 0x3a4048, suit2: 0x3a4048, pants: 0x22283a, trim: 0x9aa0a8, accent: 0x9aa0a8, hair: 0x222222, sheen: 0x888888, hue: 210, glitBase: '#111111', emissive: 0x000000 } });
   coach.root.visible = false; scene.add(coach.root);
-  const co = { ready: false, talk: 0, x: 0, z: 0, yaw: 0, kind: '' };
+  const co = { ready: false, talk: 0, point: 0, turn: 0, x: 0, z: 0, yaw: 0, kind: '' };
   const bodiesReady = useBody ? loadBodies().then((t) => {
     for (const k of ['player', 'cpu']) { attachBody(pairs[k].man, t.man, scene); attachBody(pairs[k].woman, t.woman, scene); }
     if (t.coach && attachBody(coach, t.coach, scene, { hideFeet: true, keepMaterials: true, noPhoto: true })) co.ready = true;
@@ -289,18 +300,20 @@ export function createScene(canvas) {
   // ---- コーチ: キス＆クライでは隣に座る、組み立て画面では横に立つ、演技中はリンクの外から見守る ----
   const _cv = new THREE.Vector3();
   function updateCoach(dt) {
-    if (!co.ready || mode === 'title' || (mode === 'perform' && cine && cine.name === 'intro')) { coach.root.visible = false; return; }
+    if (!co.ready || mode === 'title' || mode === 'select' || (mode === 'perform' && cine && cine.name === 'intro')) { coach.root.visible = false; return; }
     coach.root.visible = true;
     co.talk = Math.max(0, co.talk - dt);
     const talk = Math.min(1, co.talk * 2);
     let kind, x, z, yaw;
     if (mode === 'result' || kcOn) { kind = 'sit'; x = 1.6; z = -8.2; yaw = -8; }
+    else if (mode === 'room') { kind = 'stand'; x = room.coach.x; z = room.coach.z; yaw = room.coach.yaw + co.turn; }
     else if (mode === 'select') { kind = 'stand'; x = 1.55; z = 0.55; yaw = -35; }
     else { kind = 'stand'; x = -3.6; z = -8.6; yaw = 20; }
-    coach.applyPose(coachPose(kind, time, { talk, cheer: cheer && kind !== 'boards' }));
+    coach.applyPose(coachPose(kind, time, { talk, cheer: cheer && kind !== 'boards', point: mode === 'room' ? co.point : 0 }));
     coach.place(x, z, { yaw, lift: -0.085 });
     coach.look.w = 0.75;
     if (mode === 'perform' || kind === 'boards') coach.look.t.set((man.root.position.x + woman.root.position.x) / 2, 1.0, (man.root.position.z + woman.root.position.z) / 2);
+    else if (mode === 'room') { co.point = Math.max(0, co.point - dt * 0.5); co.turn += ((co.point > 0 ? -8 : 0) - co.turn) * Math.min(1, dt * 3); if (co.point > 0.9) coach.look.t.set(room.board.x + 0.4, room.board.y, 0.2); else coach.look.t.copy(camera.position); }
     else if (talk > 0 || kind === 'sit') coach.look.t.copy(camera.position);
     else coach.look.t.set(0, 1.4, 0);
     coach.finish();
@@ -358,6 +371,8 @@ export function createScene(canvas) {
     } else if (mode === 'title') {
       const a = time * 0.14, r = 28 + 4 * Math.sin(time * 0.2);
       want.set(Math.sin(a) * r, 8.5 + 2.5 * Math.cos(time * 0.17), Math.cos(a) * r); look.set(0, 2.6, 0); kPos = 2; kLook = 3;
+    } else if (mode === 'room') {
+      want.copy(room.cam.pos); want.x += Math.sin(time * 0.21) * 0.04; want.y += Math.sin(time * 0.33) * 0.02; look.copy(room.cam.look); kPos = 3; kLook = 3;
     } else if (mode === 'select') {
       const a = Math.sin(time * 0.35) * 0.35;
       want.set(Math.sin(a) * 4.3, 1.45 + 0.1 * Math.sin(time * 0.5), Math.cos(a) * 4.3); look.set(0, 1.1, 0); kPos = 2.5; kLook = 4;
@@ -402,7 +417,7 @@ export function createScene(canvas) {
       kPos = kp; kLook = kl; fovT = 28;
       if (faceCutStart) { camState.pos.copy(want); camState.look.copy(look); faceCutStart = false; }
     }
-    let fovGoal = faceOn ? 28 : (mode === 'select' ? 36 : (mode === 'perform' ? fovT : 42));
+    let fovGoal = faceOn ? 28 : mode === 'room' ? room.cam.fov : (mode === 'select' ? 36 : (mode === 'perform' ? fovT : 42));
     if (cine && !dbg.cam) {
       const r = cineCam(dtReal);
       if (r) { want.copy(r.pos); look.copy(r.look); kPos = r.kp; kLook = r.kl; fovGoal = r.fov; if (cine.snap) { camSnap = true; cine.snap = false; } }
@@ -455,7 +470,7 @@ export function createScene(canvas) {
   let lastRealDt = 1 / 60;
   function renderScreen() {
     const sc = world.screens;
-    if (quality === 'low' || sc.canvasSrc) return;
+    if (quality === 'low' || sc.canvasSrc || mode === 'room') return;
     placeScreenCam(lastRealDt * 2);
     const rf = world.refl.visible; world.refl.visible = false; sc.group_vis = false;
     const vis = sc.screens.map((x) => x.g.visible);
@@ -541,6 +556,16 @@ export function createScene(canvas) {
     bodiesReady,
     // コーチが話す（秒）。身ぶりとうなずきが入る
     coachTalk(sec = 2.5) { co.talk = Math.max(co.talk, sec); },
+    coachPoint(sec = 2) { co.point = Math.max(co.point, sec); co.talk = Math.max(co.talk, sec); },
+    // 作戦室の画面上の位置（CSS ピクセル）。ボードの四隅と、コーチの頭
+    roomLayout() {
+      const r = canvas.getBoundingClientRect(), v = new THREE.Vector3();
+      const px = (x, y, z) => { v.set(x, y, z).project(camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; };
+      const b = room.board, a = px(b.x - b.w / 2, b.y + b.h / 2, b.z), c = px(b.x + b.w / 2, b.y - b.h / 2, b.z);
+      let head = null;
+      if (co.ready && coach.head) { coach.head.getWorldPosition(v); head = px(v.x, v.y + 0.12, v.z); }
+      return { board: { x: a.x, y: a.y, w: c.x - a.x, h: c.y - a.y }, head };
+    },
     hasCoach() { return co.ready; },
     _coach() { const p = coach.root.position; return { vis: coach.root.visible, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), cine: cine && cine.name, mode }; },
     setFace(img) { pairs.player[playerKey()].setFace(img); api._faceImg = img; },
@@ -550,10 +575,12 @@ export function createScene(canvas) {
       if (api._faceImg) pairs.player[playerKey()].setFace(api._faceImg);
     },
     setMode(m) {
-      if (!['title', 'select', 'perform', 'result'].includes(m) || m === mode) return;
+      if (!['title', 'select', 'perform', 'result', 'room'].includes(m) || m === mode) return;
       startBlend(0.5); mode = m; camSnap = true; cheer = false; endCine(); snapPose = true;
       if (kcOn) { kcOn = false; world.setKC(false); }
-      world.setMood(m);
+      world.setMood(m === 'room' ? 'select' : m);
+      showRoom(m === 'room');
+      { const o = pairs[which]; o.man.root.visible = o.woman.root.visible = m !== 'room'; }
       if (m === 'perform') {
         initPair();
       } else {

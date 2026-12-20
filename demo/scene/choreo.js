@@ -593,7 +593,7 @@ const COACH_STAND = pose(leg('l', 2, 5, 4), leg('r', 2, 5, 4), arms(10, 4, 12, 1
 const COACH_SIT = pose(leg('l', 88, 8, 90), leg('r', 88, 8, 90), arms(12, 30, 70, 12, 30, 70), { spinePitch: 8, headPitch: -4 });
 const COACH_BOARDS = pose(leg('l', 4, 4, 6), leg('r', 2, 6, 4), arms(18, 62, 80, 18, 62, 80), { spinePitch: 12, headPitch: -6 });
 // kind: 'stand' | 'sit' | 'boards'。talk: 0〜1（話している）。cheer: 喜ぶ（拍手）
-export function coachPose(kind, t, { talk = 0, cheer = false } = {}) {
+export function coachPose(kind, t, { talk = 0, cheer = false, point = 0 } = {}) {
   const a = (kind === 'sit' ? COACH_SIT : kind === 'boards' ? COACH_BOARDS : COACH_STAND).slice();
   const br = Math.sin(t * 1.7);
   a[IDX.spinePitch] += 0.8 * br; a[IDX.headPitch] += 0.6 * br;
@@ -609,6 +609,14 @@ export function coachPose(kind, t, { talk = 0, cheer = false } = {}) {
     a[IDX.rShFlex] = lerpN(a[IDX.rShFlex], 38 + 10 * g, talk); a[IDX.rShAbd] = lerpN(a[IDX.rShAbd], 18 + 8 * g2, talk);
     a[IDX.rElbow] = lerpN(a[IDX.rElbow], 85 + 15 * g, talk); a[IDX.rShRot] = lerpN(a[IDX.rShRot], -25, talk);
     a[IDX.headPitch] += 4 * Math.sin(t * 6.5) * talk; a[IDX.headYaw] += 6 * g2 * talk;
+    // 両手を少し開いて話す（作戦室で正面を向いて説明するとき）
+    a[IDX.lShFlex] = lerpN(a[IDX.lShFlex], 30 + 6 * g2, talk * 0.7); a[IDX.lElbow] = lerpN(a[IDX.lElbow], 70, talk * 0.7); a[IDX.lShRot] = lerpN(a[IDX.lShRot], -20, talk * 0.7);
+  }
+  if (point > 0) {
+    // 右手でボードを指す
+    const k = Math.min(1, point * 2);
+    a[IDX.rShAbd] = lerpN(a[IDX.rShAbd], 78, k); a[IDX.rShFlex] = lerpN(a[IDX.rShFlex], 22, k); a[IDX.rElbow] = lerpN(a[IDX.rElbow], 12, k); a[IDX.rShRot] = lerpN(a[IDX.rShRot], 0, k);
+    a[IDX.spineYaw] -= 10 * k;
   }
   return a;
 }

@@ -439,3 +439,83 @@ body[data-screen=kc] .toast{top:auto;bottom:max(90px,12vh)}
 .gcard b{font-size:clamp(20px,2.4vw,30px);line-height:1.15;display:flex;flex-direction:column;align-items:center}.gcard b small{font-size:13px;opacity:.8;margin-top:4px}
 .g-btns button{white-space:nowrap}
 .coach{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,255,255,.05);font-size:13.5px;line-height:1.55}.coach .cwho{display:block;font-size:11.5px;color:var(--gold);font-weight:700;margin-bottom:2px}
+
+/* ---------- 作戦室（演技をつくる） ---------- */
+#s-builder.rb{display:block;padding:0;--bx:255px;--by:165px;--bw:540px;--bh:305px}
+.rb-board{position:absolute;left:var(--bx);top:var(--by);width:var(--bw);height:var(--bh);font-size:calc(var(--bw) / 34);
+  padding:1.1em 1.3em 1em;display:flex;flex-direction:column;gap:.9em;color:#16285e;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",var(--font)}
+.rb-bhead{display:flex;align-items:baseline;justify-content:space-between}
+.rb-bhead h2{margin:0;font-size:1.6em;font-weight:800;letter-spacing:.06em}
+.rb-bhead p{margin:0;font-size:1.05em;font-weight:700;color:#a0263a}.rb-bhead b{font-size:1.5em}
+#s-builder .slots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.45em;flex:1;min-height:0}
+#s-builder .slot{min-height:0;border-radius:.35em;border:.13em dashed rgba(22,40,94,.35);background:transparent;color:#16285e;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25em;padding:.4em .25em;text-align:center;cursor:pointer;font-size:.9em;transition:transform .15s}
+#s-builder .slot .no{position:static;font:800 1em var(--num);color:#a0263a}
+#s-builder .slot .empty{color:rgba(22,40,94,.45);font-size:1.6em;line-height:1}
+#s-builder .slot.full{border:0;background:#fff;box-shadow:0 .25em .5em rgba(20,30,60,.25);transform:rotate(var(--rot,0deg));border-top:.35em solid var(--c,#16285e)}
+#s-builder .slot.full:hover{transform:rotate(0) translateY(-.15em) scale(1.04)}
+#s-builder .slot .nm{font-weight:800;font-size:.95em;line-height:1.25;margin:0;-webkit-line-clamp:3}
+#s-builder .slot .sb{color:#a0263a;font:800 1.05em var(--num)}
+#s-builder .slot .x{top:.1em;right:.3em;font-size:.9em;color:#16285e}
+#s-builder .slot .glyph{height:1.5em;min-width:2.4em;font-size:.75em}
+#s-builder .slot.over{background:rgba(245,194,66,.25);transform:scale(1.04)}
+.rb-meter{display:grid;grid-template-columns:1.1fr 1.9fr;gap:1em;align-items:end}
+.rb-barl small,.rb-meter .fc-stats small{display:block;font-size:.8em;color:#4b5a86;font-weight:700}
+#s-builder .fc-bar{height:1em;margin-top:.3em;border:.12em solid #16285e;background:transparent;border-radius:.25em}
+#s-builder .fc-bar i{border-right:.12em solid #fff}
+#s-builder .fc-stats{grid-template-columns:repeat(4,1fr);gap:.4em;text-align:center}
+#s-builder .fc-stats b{font:800 1.45em var(--num);color:#16285e}
+#s-builder .risk.low{color:#178a55}#s-builder .risk.mid{color:#b07800}#s-builder .risk.high{color:#c8283c}
+
+.rb-tray{position:absolute;left:18px;bottom:18px;width:min(61vw,820px);height:calc(100% - var(--by) - var(--bh) - 40px);min-height:220px;
+  padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.rb-tray .ctools{margin:0;gap:10px}
+.rb-th{margin:0;font-size:17px;display:flex;align-items:baseline;gap:10px}.rb-th small{font-size:12.5px;font-weight:500;color:var(--ice2)}
+.rb-th small b{color:var(--gold)}
+.rb-tray .seg button{padding:6px 11px;min-height:32px;font-size:13.5px}
+.rb-tray .cards{flex:1;min-height:0;overflow-y:auto;gap:10px;padding:0 4px 6px 0}
+.rb-tray .cgroup h3{font-size:14px;margin:0 0 6px;color:var(--ice2)}
+.rb-tray .cgrid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
+.rb-tray .ecard{padding:9px 11px;cursor:pointer}
+.rb-tray .ecard h4{font-size:15px;margin:0 0 6px;padding-right:4.2em}
+.rb-tray .ecard p{display:none}
+.rb-tray .ecard.locked p{display:block;font-size:12px;margin:0 0 4px}
+.rb-tray .bvtag{top:8px;right:34px;font-size:17px}
+.rb-tray .stat{font-size:12px}
+.ecard .q{position:absolute;top:7px;right:8px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.1);
+  color:var(--ice);font:800 13px var(--font);cursor:pointer;display:grid;place-items:center;padding:0}
+.ecard .q:hover{background:var(--gold);color:var(--on-gold)}
+
+.rb-say{position:absolute;right:18px;width:min(34vw,460px);top:calc(var(--hy, 380px) - 30px);transform:translateY(-100%);
+  background:#fffdf7;color:#1c2240;border-radius:16px;padding:14px 18px 14px;box-shadow:0 12px 34px rgba(0,10,40,.35);font-size:16.5px;line-height:1.65;
+  max-height:calc(var(--hy, 380px) - 80px);overflow-y:auto}
+.rb-say::after{content:"";position:absolute;bottom:-14px;left:calc(var(--hx, 1060px) - (100vw - 18px - min(34vw,460px)) - 12px);border:14px solid transparent;border-top-color:#fffdf7;border-bottom:0}
+.rb-say{overflow:visible}
+.rb-name{font-size:12px;font-weight:800;letter-spacing:.12em;color:#a0263a;margin-bottom:2px}
+.rb-text{white-space:pre-wrap;max-height:calc(var(--hy, 380px) - 150px);overflow-y:auto}
+.rb-text b{color:#a0263a}
+.rb-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rb-acts:empty{display:none}
+.rb-acts button{font:700 14px var(--font);border-radius:8px;border:1.5px solid #16285e;background:#fff;color:#16285e;padding:6px 11px;cursor:pointer;text-align:left}
+.rb-acts button:hover{background:#16285e;color:#fff}
+.rb-acts button small{display:block;font-weight:500;font-size:12px;opacity:.8}
+.rb-coach{position:absolute;right:18px;bottom:18px;width:min(34vw,460px);padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.rb-asks{display:flex;flex-wrap:wrap;gap:6px}
+.rb-asks .chip,.rb-coach .chip{font:700 13.5px var(--font);color:var(--ice);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.rb-asks .chip:hover{border-color:var(--gold);color:var(--gold2)}
+.rb-ask{display:flex;gap:6px}.rb-ask input{flex:1;min-width:0;font:inherit;font-size:15px;color:#fff;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:8px 12px;outline:none}
+.rb-ask input:focus{border-color:var(--gold)}.rb-ask .btn{min-height:40px;padding:6px 16px;font-size:15px}
+.rb-go{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rb-go .btn.small{min-height:38px;padding:6px 12px;font-size:13.5px}
+.rb-go #btn-perform{margin-left:auto;min-height:48px;padding:10px 22px;font-size:18px}
+.rb-say.typing .rb-text::after{content:"▍";animation:blink .8s infinite alternate;color:#a0263a}
+.rb-tray .ctools{flex-wrap:nowrap}
+.rb-tbtn{display:flex;gap:6px;margin-left:auto}.rb-tbtn .btn.small{min-height:32px;padding:4px 11px;font-size:13px}
+.rb-coach{gap:8px;padding:10px 12px}
+.rb-asks{flex-wrap:nowrap;gap:5px}.rb-asks .chip{font-size:12.5px;padding:5px 9px;white-space:nowrap}
+.rb-start{width:100%;min-height:50px;font-size:19px}
+.rb-start:disabled{opacity:.55;filter:grayscale(.5);cursor:not-allowed}
+.rb-asks{flex-wrap:wrap}
+.rb-tray .seg{flex-wrap:nowrap}.rb-tray .seg button{padding:5px 9px;font-size:13px;white-space:nowrap}
+.rb-tray .sortl{white-space:nowrap;font-size:13px}.rb-tray .sortl select{padding:4px 6px;font-size:13px}
+.rb-say{font-size:15.5px;line-height:1.6}
+.rb-text{max-height:calc(var(--hy, 380px) - 215px);overflow-y:auto}
+.rb-text{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent);padding-bottom:6px}

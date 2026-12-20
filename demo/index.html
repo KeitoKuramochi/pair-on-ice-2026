@@ -97,39 +97,46 @@
   </section>
 
   <!-- ========== BUILDER ========== -->
-  <section class="screen scroll" id="s-builder">
-    <div class="builder">
-      <div class="glass panel b-head">
-        <h2 class="h2"><i class="step-no">遊</i>演技をつくる</h2>
-        <p class="msg">あと <b id="need">7</b> つ<span id="b-stats" class="bstats"></span></p>
-      </div>
-      <div class="b-sticky glass" id="b-sticky">
-        <div class="slots" id="slots" role="list"></div>
-        <div class="b-mid">
-          <div class="fc-stats">
-            <div><small>基礎点</small><b id="fc-bv">0.00</b></div>
-            <div><small>期待得点</small><b id="fc-exp">0.00</b></div>
-            <div><small>スタミナ残り</small><b id="fc-sta">100</b></div>
-            <div><small>リスク</small><b id="fc-risk" class="risk low">--</b></div>
-          </div>
-          <div class="fc-bar" id="fc-bar"></div>
-        </div>
-        <div class="b-btns">
-          <button class="btn ghost small" id="btn-auto">おまかせ</button>
-          <button class="btn ghost small" id="btn-clear">クリア</button>
-          <button class="btn ghost small" id="btn-b-watch">お手本を見る</button>
-          <button class="btn small" id="btn-perform" disabled>演技スタート</button>
+  <section class="screen rb" id="s-builder">
+    <!-- ホワイトボード（3D の板にぴったり重なる。位置は main.js が毎フレーム合わせる） -->
+    <div class="rb-board" id="rb-board">
+      <div class="rb-bhead"><h2>今日の作戦</h2><p>あと <b id="need">7</b> つ<span id="b-stats" class="bstats" hidden></span></p></div>
+      <div class="slots" id="slots" role="list" aria-label="演技の順番（7 つ）"></div>
+      <div class="rb-meter">
+        <div class="rb-barl"><small>体力の使い方</small><div class="fc-bar" id="fc-bar"></div></div>
+        <div class="fc-stats">
+          <div><small>基礎点</small><b id="fc-bv">0.00</b></div>
+          <div><small>期待得点</small><b id="fc-exp">0.00</b></div>
+          <div><small>残りの体力</small><b id="fc-sta">100</b></div>
+          <div><small>リスク</small><b id="fc-risk" class="risk low">--</b></div>
         </div>
       </div>
-      <div class="cards-wrap">
-        <div class="ctools">
-          <div class="seg" id="ftabs"></div>
-          <label class="sortl">並び替え
-            <select id="sort"><option value="std">標準</option><option value="bv">基礎点が高い順</option><option value="rate">成功率が高い順</option><option value="st">スタミナが軽い順</option></select>
-          </label>
-        </div>
-        <div class="cards" id="cards"></div>
+    </div>
+    <!-- 技の棚 -->
+    <div class="rb-tray glass" id="rb-tray">
+      <div class="ctools">
+        <h3 class="rb-th">技を選ぶ<small>クリックでボードに貼る。<b>?</b> でコーチが説明</small></h3>
+        <div class="rb-tbtn"><button class="btn ghost small" id="btn-auto">おまかせ</button><button class="btn ghost small" id="btn-clear">クリア</button><button class="btn ghost small" id="btn-b-watch">お手本を見る</button></div>
       </div>
+      <div class="ctools">
+        <div class="seg" id="ftabs"></div>
+        <label class="sortl">並び
+          <select id="sort"><option value="std">種類順</option><option value="bv">基礎点が高い順</option><option value="rate">成功率が高い順</option><option value="st">体力が軽い順</option></select>
+        </label>
+      </div>
+      <div class="cards" id="cards"></div>
+    </div>
+    <!-- コーチ -->
+    <div class="rb-say" id="rb-say" aria-live="polite"><div class="rb-name">コーチ</div><div class="rb-text" id="rb-text"></div><div class="rb-acts" id="rb-acts"></div></div>
+    <div class="rb-coach glass" id="rb-coach">
+      <div class="rb-asks">
+        <button class="chip" data-c="next">次は何をする？</button>
+        <button class="chip" data-c="rec">おすすめの構成</button>
+        <button class="chip" data-c="tips">組み合わせのコツ</button>
+        <button class="chip" data-c="check">この構成どう？</button>
+      </div>
+      <form class="rb-ask" id="rb-ask"><input id="rb-q" type="text" maxlength="200" placeholder="コーチに質問する（例：スローって何？）" autocomplete="off"><button class="btn small" type="submit">聞く</button></form>
+      <button class="btn rb-start" id="btn-perform" disabled>演技スタート</button>
     </div>
   </section>
 
