@@ -7,10 +7,11 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { DIMS as D, makeFaceCanvas } from './rig.js';
 
 // ?coach=ai で Tripo で作ったコーチを試せる
-// 見比べ用: ?coach=_cmp/3_hunyuan のように models/ の中のファイル名でも指定できる（名前に mpfb を含むものは MakeHuman 用の設定）
+// コーチは Tripo で作ったもの（models/coach.glb）。?coach=mpfb で前の MakeHuman のコーチ、
+// ?coach=_cmp/3_hunyuan のように models/ の中のファイル名でも試せる（名前に mpfb を含むものは MakeHuman 用の設定）
 const CQ = typeof location !== 'undefined' ? (location.search.match(/[?&]coach=([\w/]+)/) || [])[1] : null;
-export const AI_COACH = !!CQ && !/mpfb/.test(CQ);
-const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: !CQ ? './models/coach.glb' : CQ === 'ai' ? './models/coach_ai.glb' : `./models/${CQ}.glb` };
+export const AI_COACH = !CQ || !/mpfb/.test(CQ);
+const URLS = { man: './models/man.glb', woman: './models/woman.glb', coach: !CQ || CQ === 'ai' ? './models/coach.glb' : CQ === 'mpfb' ? './models/coach_mpfb.glb' : `./models/${CQ}.glb` };
 let _loading = null;
 export function loadBodies() {
   if (_loading) return _loading;

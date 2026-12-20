@@ -1,6 +1,6 @@
 # 人体モデルの作り方
 
-`demo/models/` の `woman.glb`・`man.glb`・`coach.glb` は、このフォルダのスクリプトで作る。
+`demo/models/` の `woman.glb`・`man.glb`・`coach_mpfb.glb`（前のコーチ）は、このフォルダのスクリプトで作る。
 
 ## 必要なもの
 - Blender 5.2
@@ -27,7 +27,7 @@ blender -b --python tools/models/build.py -- tools/models/woman.json demo/models
 |---|---|---|
 | `woman.glb` | 約 1.59 m | 女性の選手。マテリアル `suit`（胴）・`sleeve`（腕）・`tights`（脚） |
 | `man.glb` | 約 1.86 m | 男性の選手。マテリアル `suit`（上半身と腕）・`pants`（脚） |
-| `coach.glb` | 約 1.68 m | コーチ。ジャケットとジーンズ（素材のまま） |
+| `coach_mpfb.glb` | 約 1.68 m | 前のコーチ。ジャケットとジーンズ（素材のまま） |
 
 骨は 53 本（MPFB の `game_engine`）。テクスチャは WebP、1 体あたり約 1.4 MB。
 
