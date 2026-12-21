@@ -525,10 +525,22 @@ function preloadLive(prog) {
 }
 function liveText(el, r, ctx) {
   let cat = r.fall ? 'fall' : r.goe >= 2 ? 'perfect' : r.success ? 'good' : 'wobble'; try { cat = G.liveKind?.(r) || cat; } catch (e) {}
-  const L = liveCache[el.id]?.[cat];
+  const L = AI?.runtime?.local ? null : liveCache[el.id]?.[cat];   // A がこの PC で動いているときは前もって作った行を使わない
   if (Array.isArray(L) && L.length) return shortSent(L[((ctx && ctx.index) || 0) % L.length], 34);
   try { const t = G.liveCall?.(el, r, ctx); if (t) return shortSent(t, 34); } catch (e) {}
   return r.fall ? `${el.name}、転倒！ここは痛い減点です。` : r.goe >= 2 ? `${el.name}、見事に決めました！出来栄えも素晴らしい！` : r.success ? `${el.name}、着氷！` : `${el.name}、なんとかこらえました…`;
+}
+// 学習した A がこの PC で動いていれば、結果が決まった時点で実況を頼み、着氷で出す（間に合わなければルールの実況）
+const liveStart = (el, r, ctx) => (AI?.runtime?.local && AI.liveA) ? AI.liveA(el, r, ctx).catch(() => null) : null;
+let liveSeq = 0;
+async function liveShow(capId, p, el, r, ctx, alive) {
+  const seq = ++liveSeq;
+  const t = p ? await Promise.race([p, sleep(4000).then(() => null)]) : null;
+  if (seq !== liveSeq || !alive()) return;
+  let a = t ? String(t).trim() : '';
+  if (a && ctx.index < ctx.total - 1) a = a.replace(/^最後の要素[、,]\s*/, '');   // A は途中の技でも「最後の要素」と言いがち
+  if (a && !/[。！？!?]$/.test(a)) { const k = Math.max(a.lastIndexOf('。'), a.lastIndexOf('！'), a.lastIndexOf('？')); if (k > 0) a = a.slice(0, k + 1); }   // 途中で切れた文は落とす
+  caption(capId, a ? (a.length > 60 ? a.slice(0, 59) + '…' : a) : liveText(el, r, ctx), true);
 }
 let voiceOn = !save.voiceOff;   // 声は最初からオン（自分で切ったときだけオフ。古い save.voice は見ない）
 const voiceBtn = $('#btn-voice');
@@ -589,8 +601,9 @@ async function startWatch() {
     await S.glide(1.2); if (id !== runId) return;
     // 演技
     A.play(TYPE_SOUND[el.type] || 'jump');
+    const wctx = { index: i, total: prog.length, stamina: st, combo: 0 }, wlive = liveStart(el, r, wctx);
     const anim = S.playElement(el.type, { success: r.success, fall: r.fall, seed: 1000 + i });
-    let landed = false; const land = () => { if (landed) return; landed = true; A.play(r.fall ? 'fall' : 'land'); caption('cap-w', liveText(el, r, { index: i, total: prog.length, stamina: st, combo: 0 }), true); };
+    let landed = false; const land = () => { if (landed) return; landed = true; A.play(r.fall ? 'fall' : 'land'); liveShow('cap-w', wlive, el, r, wctx, () => id === runId); };
     const early = (el.type === 'spin' || el.type === 'step') ? 0 : 1500; if (early) setTimeout(() => { if (id === runId) land(); }, early);
     await (anim || sleep(2300)); if (id !== runId) return; land();
     await wsleep(900); if (id !== runId) return;
@@ -742,9 +755,10 @@ async function startPerformance() {
     if (result.fall) log.stops++;
     A.play(TYPE_SOUND[el.type] || 'jump'); setStamina(stamina);
     caption('cap-p', el.name + '！');
+    const pctx = { index: i, total: program.length, stamina, combo }, plive = liveStart(el, result, pctx);
     const anim = S.playElement(el.type, { success: result.success, fall: result.fall, seed });
     let landed = false;
-    const land = () => { if (landed) return; landed = true; A.play(result.fall ? 'fall' : 'land'); caption('cap-p', liveText(el, result, { index: i, total: program.length, stamina, combo }), true); if (result.fall) { A.playL('miss', 200); const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } };
+    const land = () => { if (landed) return; landed = true; A.play(result.fall ? 'fall' : 'land'); liveShow('cap-p', plive, el, result, pctx, () => id === runId); if (result.fall) { A.playL('miss', 200); const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } };
     const early = (el.type === 'spin' || el.type === 'step') ? 0 : 1500;
     if (early) setTimeout(() => { if (id === runId) land(); }, early);
     await (anim || sleep(2300)); if (id !== runId) return; land();
@@ -922,8 +936,8 @@ function rpSetCur(k) {
 // 学習した A（Adaption で学習・Mac で事前に生成）のコーチのひとこと。なければ出さない
 // この PC で A が動いていれば、その技の本当の結果（出来栄え・スタミナ）でその場で聞き直して差しかえる
 function coachHtml(r) {
-  let t = null; try { t = AI?.coachLine?.(r.el, r.result, r.grade || 'good'); } catch (e) {}
   const live = !!AI?.runtime?.local;
+  let t = null; if (!live) try { t = AI?.coachLine?.(r.el, r.result, r.grade || 'good'); } catch (e) {}
   if (live) coachLiveFor(r);
   if (!t && !live) return '';
   return `<p class="coach"><span class="cwho">コーチ${live ? '（考え中…）' : ''}</span><span class="ct">${escH(t || '')}</span></p>`;
@@ -939,7 +953,7 @@ async function coachLiveFor(r) {
   const box = $('#rp-watch .coach'); if (!box) return;
   box.querySelector('.cwho').textContent = 'コーチ';
   if (t) box.querySelector('.ct').textContent = t;
-  else if (!box.querySelector('.ct').textContent) box.remove();
+  else box.remove();
 }
 function holdJudge() { $('#jevi').innerHTML = ''; LU.showJudge($('#jbox'), { judges: Array(9).fill(0), lo: -1, hi: -1, goe: 0, features: [], sample: false }, { hold: true }); }
 

@@ -137,6 +137,14 @@ export async function coachLive(el, result, grade = 'good') {
   return j && j.text && j.text.length >= 8 ? j.text : null;
 }
 
+// 演技中の実況を、その場で A に 1 行作らせる（この PC で動いているときだけ）。だめなら null
+export async function liveA(el, result, ctx = {}) {
+  if (!runtime.local) return null;
+  const j = await api('/api/liveone', { prompt: G.livePrompt(el, result, ctx) }, { timeout: 9000 });
+  if (j && j.text && j.text.length >= 4) { status.live = 'local'; return j.text; }
+  return null;
+}
+
 // 見直しの画面に出すコーチのひとこと（学習した A）。なければ null
 export function coachLine(el, result, grade = 'good') {
   const c = modelA?.coach?.[el.id]?.[G.liveKind(result)];

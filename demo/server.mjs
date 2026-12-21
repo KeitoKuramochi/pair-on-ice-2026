@@ -81,6 +81,12 @@ async function handleApi(req, res, route) {
     const text = await localSafe('coach', str(body.prompt, 600));
     return text ? json(res, 200, { text, source: 'local' }) : json(res, 503, { error: 'local model failed' });
   }
+  if (route === 'liveone') {
+    // 演技中の実況 1 行。ゲームが作った【実況】の形をそのまま A に渡す
+    if (!localUp && !(await checkLocal())) return json(res, 503, { error: 'local model not running' });
+    const text = await localSafe('live', str(body.prompt, 600));
+    return text ? json(res, 200, { text, source: 'local' }) : json(res, 503, { error: 'local model failed' });
+  }
   if (route === 'ask' && (localUp || await checkLocal())) {
     // 学習データと同じ形「【コーチ】質問／…」で A に聞く
     const text = await localSafe('ask', '【コーチ】質問／' + str(body.question, 300));
