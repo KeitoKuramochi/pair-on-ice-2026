@@ -604,6 +604,8 @@ const voiceFor = who => {
   return { v: vs[0] || null, male: false };
 };
 try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {}
+// VOICEVOX につながっていないときは、タイトルにひとこと出す（メンバーの PC で声が低いままになるのを防ぐ）
+setTimeout(() => { const n = $('#vv-note'); if (n) n.hidden = !!AI?.runtime?.voicevox; }, 3000);
 // コーチは長い説明を全部読まない：最初の 1〜2 文（60 字まで）だけ
 const shortSpeech = t => { const ss = String(t).split(/(?<=[。！？!?\n])/).map(x => x.trim()).filter(Boolean); let o = ''; for (const x of ss) { if (o && (o + x).length > 60) break; o += x; } return o || String(t).slice(0, 60); };
 // VOICEVOX がこの PC で動いていれば、その声で読む（実況：玄野武宏、コーチ：白上虎太郎）。なければブラウザの声

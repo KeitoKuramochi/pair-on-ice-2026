@@ -2,18 +2,22 @@
 
 第2回 ShipLab Hackathon（テーマ「2026」）チーム **ハウステンボス**：タキシードネコ（大和田）／れのあ（前田）／otiek（倉持）
 
-> 見て、滑って、見直すと、フィギュアスケートの点数がわかる。
+> 見て、滑って、見直すと、フィギュアスケートの楽しみ方がわかる。
 
 ペアスケートの採点のしくみと見方が、遊ぶうちにわかるブラウザ 3D ゲーム。構成の採点・実況・コーチ（関西弁）は、Adaption で学習させた自分たち専用のモデルが担当し、点数の計算はルールで行う。
 
-## 共有事項（12/20 時点）
+## 共有事項（12/21 時点）
 
 **締切**：12/21（月）18:00 提出（動画 30〜90 秒・GitHub・作品名・キャッチコピー）→ 20:00 デモデイ（3 分）
 
-**いま遊べるもの**：`git pull` して `cd demo && python3 -m http.server 8770` → http://localhost:8770/ 。サーバーも API キーもいらない。
+**提出したもの**：紹介動画 https://youtu.be/Hntjp5qnmGw ／ 発表スライドと動画のファイルは Release [presentation](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/presentation)
+
+**いま遊べるもの**：`git pull` して、VOICEVOX を起動してから `node demo/server.mjs` → http://localhost:8770/ 。API キーはいらない。
+
+- **声が低いときは VOICEVOX が動いていない**（ブラウザの声になっている）。`python3 -m http.server` で開いたときも同じで、VOICEVOX の声は出ない。タイトル画面の下に「いまはブラウザの声です」と出ていたらこの状態
 
 - 演技中の**実況**と、見直し画面の**コーチ（関西弁）**は、学習したモデル A の答え。前もって全部の組み合わせ（16 技 × 結果 4 種 × 何番目／タイミング）を A に答えさせ、[demo/model_A_lines.json](demo/model_A_lines.json) に入れてある
-- **声**：この PC で [VOICEVOX](https://voicevox.hiroshiba.jp/) を起動しておくと、実況（VOICEVOX:玄野武宏）とコーチ（VOICEVOX:白上虎太郎）の声になる。なければブラウザの声。
+- **声**：この PC で [VOICEVOX](https://voicevox.hiroshiba.jp/)（無料）を起動しておくと、実況（VOICEVOX:玄野武宏）とコーチ（VOICEVOX:白上虎太郎）の声になる。`model/start.py` で起動した場合、Mac では VOICEVOX も自動で立ち上げる
 - **ゲームの裏で A をその場で動かす**こともできる（質問タイムに A が答える・コーチをその場で生成）。準備は [model/README.md](model/README.md)（Python 3.11 以上と 8GB ほどのダウンロードが要る。準備のあとは `model/.venv/bin/python model/start.py`、Windows は `model\.venv\Scripts\python model\start.py`。12/21 に新しく clone した場所で準備から起動まで確認済み）
 - A の重み（LoRA）は GitHub の Release [model-A](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/model-A) にある
 - コーチの答えにある点数の文は外した（A はよく数字を間違えるため。点数は画面にルールで出る）
