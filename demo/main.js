@@ -362,15 +362,20 @@ function optCard(f) {
 function renderPick() {
   const box = $('#tp-list'); box.innerHTML = '';
   const jd = spJudge(slots.filter(Boolean).map(elById));
-  SP_SLOTS.forEach(s => {
+  // 並びは演技の順番（slots の並び）。空いている枠には、まだ選んでいない種類を順に当てる
+  const emptyTypes = SP_SLOTS.map(x => x.type).filter(t => typeAt(t) < 0);
+  const order = slots.map((id, i) => ({ i, s: SP_SLOTS.find(x => x.type === (id ? elById(id).type : emptyTypes.shift())) })).filter(o => o.s);
+  order.forEach(({ i: pos, s }) => {
     const t = s.type, i = typeAt(t), e = i >= 0 ? elById(slots[i]) : null, ng = e && !famById(e.id).sp, open = openType === t;
-    const row = mk('div', 'tp' + (e ? ' full' : '') + (ng ? ' bad' : '') + (open ? ' open' : ''));
+    const row = mk('div', 'tp' + (e ? ' full' : '') + (ng ? ' bad' : '') + (open ? ' open' : '') + (drag && drag.on && drag.to === pos ? ' drag' : ''));
+    row.dataset.pos = pos; row.prepend(mk('span', 'tpno', String(pos + 1)));
     row.style.setProperty('--c', tmeta(t).color);
     const head = mk('button', 'tph', `<span class="tpn">${tmeta(t).label}</span>
       ${e ? `<span class="tpe">${e.name.replace(/（.*$/, '')}${diffLabel(e) ? `<small>${diffLabel(e)}</small>` : ''}${ng ? '<span class="spng">SP 外</span>' : ''}</span>` : '<span class="tpe empty">＋ 選ぶ</span>'}
       <i class="tpa">${open ? '閉じる' : e ? '変える' : ''}</i>`);
     head.type = 'button';
-    head.onclick = () => { A.play('click'); openType = open ? null : t; renderPick(); };
+    head.onclick = () => { if (dragEnded()) return; A.play('click'); openType = open ? null : t; renderPick(); };
+    dragSource(row, pos);
     row.append(head);
     if (open) {
       row.append(mk('p', 'tpr', `ショートでは ${s.rule}`));
@@ -400,17 +405,37 @@ function renderOrder() {
   const ev = CR.evaluate(slots.map(elById));
   $('#b-est').innerHTML = `技の点（技術点）の目安：だいたい <b>${Math.round(ev.exp)}</b> 点` + (ev.rawLeft < 15 ? '<small>後半は体力が足りなくなりそう。重い技を前に置こう</small>' : '<small>順番は自由。疲れる前に難しい技を置くのが定石</small>');
 }
+// ---- 構成の枠をドラッグで並べ替える（マウスは押して動かす、タッチは長押ししてから動かす）----
+let drag = null, dragEndAt = 0;
+const dragEnded = () => Date.now() - dragEndAt < 250;   // 並べ替えた直後のクリックで欄が開かないように
+function dragSource(row, pos) {
+  row.addEventListener('pointerdown', ev => {
+    if (ev.button > 0 || ev.target.closest('.opts')) return;
+    drag = { on: false, from: pos, to: pos, x: ev.clientX, y: ev.clientY, touch: ev.pointerType !== 'mouse' };
+    if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.on) startDrag(); }, 350);
+  });
+}
+function startDrag() { drag.on = true; openType = null; A.play('select'); navigator.vibrate?.(15); renderPick(); document.body.classList.add('dragging'); }
+window.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y, far = Math.hypot(dx, dy) > 8;
+  if (!drag.on) { if (far) { if (drag.touch) { clearTimeout(drag.timer); drag = null; } else startDrag(); } return; }
+  const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#tp-list .tp');
+  const to = el ? Number(el.dataset.pos) : drag.to;
+  if (to !== drag.to && !Number.isNaN(to)) { const [x] = slots.splice(drag.to, 1); slots.splice(to, 0, x); drag.to = to; A.play('move'); renderPick(); }
+});
+const endDrag = () => { if (!drag) return; clearTimeout(drag.timer); const was = drag.on; drag = null; document.body.classList.remove('dragging'); if (was) { dragEndAt = Date.now(); renderBuilder(); } };
+window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+window.addEventListener('touchmove', ev => { if (drag?.on) ev.preventDefault(); }, { passive: false });   // 並べ替え中は画面をスクロールさせない
 function moveSlot(i, j) { if (j < 0 || j >= slots.length) return; [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); renderBuilder(); }
 function renderBuilder() {
   const n = slots.filter(Boolean).length, all = n >= PROGRAM_SIZE;
-  if (!all) bStep = 'pick';
-  const pick = bStep === 'pick';
-  $('#tp-list').hidden = !pick; $('#od-list').hidden = pick; $('#b-est').hidden = false; $('#btn-back-pick').hidden = pick;
-  $('#b-title').innerHTML = pick ? 'あなたのショート <small>7 種類から 1 つずつ選ぶ</small>' : '演技の順番 <small>↑↓ で入れ替え</small>';
-  $('#btn-auto-order').hidden = pick;
+  bStep = 'pick';   // 「演技の順番」のページはなくした（順番は枠をドラッグ・長押しで入れ替え）
+  $('#tp-list').hidden = false; $('#od-list').hidden = true; $('#b-est').hidden = false; $('#btn-back-pick').hidden = true;
+  $('#b-title').innerHTML = 'あなたのショート <small>7 種類から 1 つずつ選ぶ・順番はドラッグ（長押し）で入れ替え</small>';
+  $('#btn-auto-order').hidden = !all;
   const nb = $('#btn-next');
-  if (pick) { nb.disabled = !all; nb.textContent = all ? '順番を決める →' : `あと ${PROGRAM_SIZE - n} 種類`; renderPick(); }
-  else { nb.disabled = false; nb.textContent = '演技スタート'; renderOrder(); }
+  nb.disabled = !all; nb.textContent = all ? '演技スタート' : `あと ${PROGRAM_SIZE - n} 種類`; renderPick();
   save.lastProgram = slots.slice(); persist();
 }
 // 古い呼び名（コーチからの呼び出し）
@@ -426,12 +451,12 @@ function autoFill(quiet = false) {
   const best = CR.build(ev => ev.exp - Math.max(0, 20 - ev.rawLeft) * 0.6);
   slots = best.map(e => e.id); while (slots.length < PROGRAM_SIZE) slots.push(null);
   openType = null; A.play('move'); renderBuilder();
-  if (!quiet) CR.say('おまかせで選んだで。7 種類を 1 つずつ、点が伸びるように選んである。よければ「順番を決める」へ。');
+  if (!quiet) CR.say('おまかせで選んだで。7 種類を 1 つずつ、点が伸びるように選んである。順番は枠をドラッグ（長押し）で入れ替えられる。よければ「演技スタート」や。');
 }
 const goPerform = () => { program = slots.map(elById); startPerformance(); };
 $('#btn-next').onclick = () => {
   A.play('click');
-  if (bStep === 'pick') { if (slots.every(Boolean)) { bStep = 'order'; openType = null; renderBuilder(); } return; }
+  if (!slots.every(Boolean)) return;
   // ショートの決まりに合わない構成なら、コーチが止める（「このまま滑る」を選んだ構成はそのまま）
   if (ackKey === slots.join() || CR.beforeStart(goPerform)) goPerform();
 };
@@ -642,7 +667,8 @@ const CPU = () => {
 let watchHits = 0;
 function bucketOf(el, total) { return total < el.bv * 0.85 ? 0 : total <= el.bv * 1.05 ? 1 : 2; }
 
-async function startWatch() {
+// from: その技から見る（上の技のチップで好きな技へ飛べる）
+async function startWatch(from = 0) {
   const id = ++runId; stopVoice();
   const cp = CPU(), prog = cp.ids.map(elById).filter(Boolean);
   const rng = mulberry(2026), grades = ['perfect', 'good', 'great', 'good', 'miss', 'great', 'perfect'];
@@ -658,11 +684,15 @@ async function startWatch() {
   $('#w-pair').textContent = cp.name; $('#w-prog').textContent = `0 / ${prog.length}`; $('#w-hit').textContent = '0';
   $('#btn-skip').hidden = false; $('#btn-skip').onclick = () => { runId++; endWatchAudio(); openBuilder(); };
   watchHits = 0; const picks = []; preloadLive(prog);
+  const wch = $('#w-chips'); wch.innerHTML = '';
+  prog.forEach((el, i) => { const b = mk('button', 'chip' + (i === from ? ' on' : ''), `<i>${i + 1}</i><span>${shortName(el.name)}</span>`); b.onclick = () => { A.play('click'); startWatch(i); }; wch.append(b); });
+  const markChip = i => $$('.chip', wch).forEach((b, k) => b.classList.toggle('on', k === i));
   A.startBGM(); A.startGlide();
-  wPaused = false; caption('cap-w', 'まずは見てみよう。技のあとに 1 問だけ聞きます', true);
-  await wsleep(1800);
-  for (let i = 0; i < prog.length; i++) {
+  wPaused = false;
+  if (from === 0) { caption('cap-w', 'まずは見てみよう。技のあとに 1 問だけ聞きます。上の技を押すと、その技に飛べます', true); await wsleep(2200); }
+  for (let i = from; i < prog.length; i++) {
     if (id !== runId) return;
+    markChip(i);
     const el = prog[i], r = res[i];
     $('#w-prog').textContent = `${i + 1} / ${prog.length}`;
     $('#w-type').textContent = `ELEMENT ${i + 1} / ${tmeta(el.type).label}`; $('#w-name').textContent = el.name; $('#w-desc').innerHTML = chipsFor(el, false);
