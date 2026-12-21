@@ -197,6 +197,7 @@ export function createScene(canvas) {
     const u = Math.max(bowAmt(t, BOW.b1), bowAmt(t, BOW.b2)), wave = smooth((t - 6.3) / 0.5) + smooth((t - 1.2) / 0.4) * (1 - smooth((t - 1.8) / 0.2)) * 0.5;
     const l = leftOf(yaw);
     M.pose.set(bowPose('man', time, u, wave)); W.pose.set(bowPose('woman', time, u, wave));
+    M.roll = W.roll = 0; M.pitch = W.pitch = 0;   // 滑走中のカーブの傾きを残さない（残るとお辞儀のあいだ傾いたままになる）
     M.x = b.x + l[0] * 0.5; M.z = b.z + l[1] * 0.5; M.wyaw = yaw;
     W.x = b.x - l[0] * 0.5; W.z = b.z - l[1] * 0.5; W.wyaw = yaw;
     M.ik.r = hold('r', 'man', 'l', 'woman', 1); W.ik.l = hold('r', 'man', 'l', 'woman', 1);
