@@ -1111,28 +1111,24 @@ async function rpFrom(i, opt = {}) {
   $('#rp-play').textContent = '一時停止'; $('#rp-next').classList.remove('pulse'); $('#measure').hidden = true; $('#pauseicon').className = 'pauseicon';
   S.pause(false); S.reset(); S.setTimeScale(rp.speed);
   BC.wipe('REPLAY'); await sleep(350);
-  for (let k = i; k < lastRec.length; k++) {
+  // 1 つの技をくり返し見せる（次の技へ進むのは「次の技へ」・上のチップを押したときだけ）。成功例は 1 回見せたら自分の演技に戻る
+  const k = i; rpSetCur(k); $('#rp-nextel').disabled = k >= lastRec.length - 1; $('#rp-next').classList.toggle('pulse', k >= lastRec.length - 1);
+  for (let n = 0; ; n++) {
     if (tk !== rp.token) return;
-    rpSetCur(k);
-    const r = lastRec[k], ideal = rp.mode === 'ideal' || (opt.idealFirst && k === i);
+    const r = lastRec[k], ideal = rp.mode === 'ideal' || (opt.idealFirst && n === 0);
     rpLabel(ideal);
-    if (rp.eye) S.call('judgeEye', r.type, true);
-    const eyeTimer = rp.eye && !ideal ? setTimeout(() => { if (tk === rp.token) rpFreeze(r); }, 900 / rp.speed) : 0;
+    if (n > 0) { S.reset(); S.setTimeScale(rp.speed); }
     if (rp.frozen) rpUnfreeze();
     const a = S.playElement(r.type, ideal ? { success: true, fall: false, seed: 424242 + k } : { success: r.result.success, fall: r.result.fall, seed: r.seed }, 0);
     if (a) await a; else { let left = 2300; while (left > 0 && tk === rp.token) { await sleep(60); if (!rp.paused) left -= 60 * rp.speed; } }
-    clearTimeout(eyeTimer);
     while (rp.paused && tk === rp.token) await sleep(60);
     if (tk !== rp.token) return;
-    if (rp.eye) S.call('judgeEye', r.type, false);
     A.playL(!ideal && r.result.fall ? 'fall' : 'land', 300);
     rp.landedIdx = k;
-    if (!ideal) { await renderPane(rp.tab, k, { wait: true }); if (tk !== rp.token) return; }
+    if (!ideal && n === 0) { await renderPane(rp.tab, k, { wait: true }); if (tk !== rp.token) return; }
     while (rp.paused && tk === rp.token) await sleep(60);
-    await sleep(350 / rp.speed);
+    await sleep(1200 / rp.speed);
   }
-  if (tk !== rp.token) return;
-  rpLabel(rp.mode === 'ideal'); rp.playing = false; rp.ended = true; $('#rp-play').textContent = 'もう一度再生'; $('#rp-next').classList.add('pulse');
 }
 // 判定の目：着氷の瞬間に止めて、回転・高さ・そろいを測る（V の freezeAt。null で再開）
 function rpFreeze(r) {
@@ -1159,7 +1155,8 @@ function rpLabel(ideal) { const l = $('#rp-label'); l.textContent = ideal ? '成
 $('#rp-mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; rp.mode = b.dataset.v; A.play('click'); $$('#rp-mode button').forEach(x => x.classList.toggle('on', x === b)); rpFrom(rp.idx); };
 $('#rp-watch').addEventListener('click', e => { if (e.target.closest('#rp-ideal')) { A.play('click'); rpFrom(rp.idx, { idealFirst: true }); } });
 $('#s-replay').addEventListener('pointerdown', e => { if (current !== 'replay' || e.target.closest('button,input,select,form,details,.rp-side,.rp-ctrl,.rp-top,.rp-lower')) return; if (rp.ended) return; rp.paused = !rp.paused; if (!rp.paused) rpUnfreeze(); S.pause(rp.paused); $('#rp-play').textContent = rp.paused ? '再生' : '一時停止'; pIcon(rp.paused); });
-$('#rp-prev').onclick = () => { A.play('click'); rp.jtok++; rpUnfreeze(); rpFrom(Math.max(0, rp.idx - (rp.ended ? 0 : 1))); };
+$('#rp-prev').onclick = () => { A.play('click'); rp.jtok++; rpUnfreeze(); rpFrom(Math.max(0, rp.idx - 1)); };
+$('#rp-nextel').onclick = () => { A.play('click'); rp.jtok++; rpUnfreeze(); if (rp.idx < lastRec.length - 1) rpFrom(rp.idx + 1); };
 $('#rp-speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; rp.speed = +b.dataset.v; S.setTimeScale(rp.speed); A.play('click'); $$('#rp-speed button').forEach(x => x.classList.toggle('on', x === b)); };
 $('#rp-cam').onclick = e => { const b = e.target.closest('button'); if (!b) return; rp.cam = b.dataset.v; S.setCamera(rp.cam); A.play('click'); $$('#rp-cam button').forEach(x => x.classList.toggle('on', x === b)); };
 $('#rp-next').onclick = () => { A.play('click'); rp.token++; rp.jtok++; rp.paused = false; rpUnfreeze(); S.pause(false); $('#pauseicon').className = 'pauseicon'; showResult(); };
