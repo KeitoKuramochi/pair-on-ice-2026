@@ -101,7 +101,8 @@ $('#btn-mute').onclick = () => { muted = !muted; A.mute(muted); $('#btn-mute').t
 
 /* ============================ タイトル ============================ */
 $('#btn-start').onclick = async () => {
-  await A.init(); A.play('click'); goto('camera');
+  // 顔の写真は撮らない（YouCam もなし）。モデルの顔のまま役を選ぶ画面へ
+  await A.init(); A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); goto('role');
 };
 
 /* ============================ 学習ラボ（S5） ============================ */
@@ -446,7 +447,7 @@ const CR = createCoachRoom({
   ack: () => { ackKey = slots.join(); },
   setSlots: ids => { slots = Array(PROGRAM_SIZE).fill(null); ids.slice(0, PROGRAM_SIZE).forEach((id, i) => { slots[i] = id || null; }); A.play('move'); renderSlots(); buildCards(); },
   add: id => addEl(id),
-  speak: t => speak(t), talk: sec => S.call('coachTalk', sec), point: sec => S.call('coachPoint', sec),
+  speak: t => speak(t, 'coach'), talk: sec => S.call('coachTalk', sec), point: sec => S.call('coachPoint', sec),
   askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null,
   learn: id => notesBook().learn(id), hasNote: id => notesBook().has(id), noteFor, openNotes,
   watchPoints: el => { try { return G.watchPoints?.(el) || []; } catch (e) { return []; } },
@@ -454,7 +455,7 @@ const CR = createCoachRoom({
 $('#rb-coach .rb-asks').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.play('click'); ({ next: CR.next, rec: CR.rec, tips: CR.tips, check: CR.check, watch: CR.watch, notes: openNotes })[b.dataset.c]?.(); };
 $('#rb-ask').onsubmit = e => { e.preventDefault(); const q = $('#rb-q').value; $('#rb-q').value = ''; A.play('click'); CR.ask(q); };
 /* ---- パーソナルレッスン（画面・ボタンは ui/lesson.js が足す）---- */
-const LS = createLesson({ $, S, A, goto, els: ELEMENTS, families: D.FAMILIES, info: el => EI.open(el), notes: notesBook, speak: t => speak(t), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
+const LS = createLesson({ $, S, A, goto, els: ELEMENTS, families: D.FAMILIES, info: el => EI.open(el), notes: notesBook, speak: t => speak(t, 'coach'), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
 /* ---- 技のくわしい説明（ポップアップ）。左の窓にお手本のペアを映す ---- */
 const EI = createElInfo({
   els: ELEMENTS, families: D.FAMILIES, noteFor, isLocked, lockText: id => condText(lockOf(id)), S, A,
@@ -531,11 +532,18 @@ function liveText(el, r, ctx) {
   return r.fall ? `${el.name}、転倒！ここは痛い減点です。` : r.goe >= 2 ? `${el.name}、見事に決めました！出来栄えも素晴らしい！` : r.success ? `${el.name}、着氷！` : `${el.name}、なんとかこらえました…`;
 }
 // 学習した A がこの PC で動いていれば、結果が決まった時点で実況を頼み、着氷で出す（間に合わなければルールの実況）
+// 着氷の音：本物の会場のように、きれいに決まれば拍手、転倒なら客席の「あっ」
+function landSound(r) {
+  A.play(r.fall ? 'fall' : 'land');
+  if (r.fall) setTimeout(() => A.play('gasp', 0.8), 120);
+  else if (r.success && (r.goe ?? 0) >= 2) setTimeout(() => A.play('applause', 0.7), 250);
+  else if (r.success) setTimeout(() => A.play('applause', 0.35), 250);
+}
 const liveStart = (el, r, ctx) => (AI?.runtime?.local && AI.liveA) ? AI.liveA(el, r, ctx).catch(() => null) : null;
 let liveSeq = 0;
 async function liveShow(capId, p, el, r, ctx, alive) {
   const seq = ++liveSeq;
-  const t = p ? await Promise.race([p, sleep(4000).then(() => null)]) : null;
+  const t = p ? await Promise.race([p, sleep(2000).then(() => null)]) : null;
   if (seq !== liveSeq || !alive()) return;
   let a = t ? String(t).trim() : '';
   if (a && ctx.index < ctx.total - 1) a = a.replace(/^最後の要素[、,]\s*/, '');   // A は途中の技でも「最後の要素」と言いがち
@@ -547,9 +555,25 @@ const voiceBtn = $('#btn-voice');
 const renderVoice = () => { voiceBtn.textContent = '声 ' + (voiceOn ? 'ON' : 'OFF'); voiceBtn.classList.toggle('on', voiceOn); };
 renderVoice();
 voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voiceOff = !voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
-function speak(t) {
+// 声は男性。実況とコーチで声を分ける（Mac: Reed・Eddy・Rocko、Windows: Ichiro・Keita）。無ければ日本語の声を低めにする
+const MALE = { live: ['Reed', 'Eddy', 'Otoya', 'Hattori', 'Ichiro', 'Keita', 'Rocko'], coach: ['Rocko', 'Eddy', 'Otoya', 'Hattori', 'Keita', 'Ichiro', 'Reed'] };
+const voiceFor = who => {
+  const vs = speechSynthesis.getVoices().filter(x => /^ja/i.test(x.lang));
+  for (const n of MALE[who] || MALE.live) { const v = vs.find(x => x.name.includes(n)); if (v) return { v, male: true }; }
+  return { v: vs[0] || null, male: false };
+};
+try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {}
+// コーチは長い説明を全部読まない：最初の 1〜2 文（60 字まで）だけ
+const shortSpeech = t => { const ss = String(t).split(/(?<=[。！？!?\n])/).map(x => x.trim()).filter(Boolean); let o = ''; for (const x of ss) { if (o && (o + x).length > 60) break; o += x; } return o || String(t).slice(0, 60); };
+function speak(t, who = 'live') {
   if (!voiceOn || !('speechSynthesis' in window) || navigator.webdriver) return;   // 自動テストでは読み上げない（OS の音声は Chrome の消音が効かない）
-  try { speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.08; u.pitch = 1.05; const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  try {
+    speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume();
+    const u = new SpeechSynthesisUtterance(who === 'coach' ? shortSpeech(t) : t); u.lang = 'ja-JP';
+    const { v, male } = voiceFor(who); if (v) u.voice = v;
+    u.rate = who === 'coach' ? 1.05 : 1.15; u.pitch = male ? (who === 'coach' ? 0.9 : 1.0) : 0.6;
+    speechSynthesis.speak(u);
+  } catch (e) {}
 }
 const capTok = {};
 async function caption(id, text, sp = false) {
@@ -603,7 +627,7 @@ async function startWatch() {
     A.play(TYPE_SOUND[el.type] || 'jump');
     const wctx = { index: i, total: prog.length, stamina: st, combo: 0 }, wlive = liveStart(el, r, wctx);
     const anim = S.playElement(el.type, { success: r.success, fall: r.fall, seed: 1000 + i });
-    let landed = false; const land = () => { if (landed) return; landed = true; A.play(r.fall ? 'fall' : 'land'); liveShow('cap-w', wlive, el, r, wctx, () => id === runId); };
+    let landed = false; const land = () => { if (landed) return; landed = true; landSound(r); liveShow('cap-w', wlive, el, r, wctx, () => id === runId); };
     const early = (el.type === 'spin' || el.type === 'step') ? 0 : 1500; if (early) setTimeout(() => { if (id === runId) land(); }, early);
     await (anim || sleep(2300)); if (id !== runId) return; land();
     await wsleep(900); if (id !== runId) return;
@@ -672,7 +696,7 @@ const TYPE_SOUND = { jump: 'jump', throw: 'jump', twist: 'jump', lift: 'jump', s
 addEventListener('keydown', e => { if (e.shiftKey && (e.key === 'S' || e.key === 's') && current === 'perform') { e.preventDefault(); skipToBow(); } });
 function onTap() { if (current !== 'perform' || paused) return; tapHandler?.(gnow()); }
 $('#s-perform').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; onTap(); });
-const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('camera'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
+const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('title'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
 addEventListener('keydown', e => {
   if (e.target.matches?.('input,select,textarea')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (current === 'perform') {
@@ -758,7 +782,7 @@ async function startPerformance() {
     const pctx = { index: i, total: program.length, stamina, combo }, plive = liveStart(el, result, pctx);
     const anim = S.playElement(el.type, { success: result.success, fall: result.fall, seed });
     let landed = false;
-    const land = () => { if (landed) return; landed = true; A.play(result.fall ? 'fall' : 'land'); liveShow('cap-p', plive, el, result, pctx, () => id === runId); if (result.fall) { A.playL('miss', 200); const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } };
+    const land = () => { if (landed) return; landed = true; landSound(result); liveShow('cap-p', plive, el, result, pctx, () => id === runId); if (result.fall) { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } };
     const early = (el.type === 'spin' || el.type === 'step') ? 0 : 1500;
     if (early) setTimeout(() => { if (id === runId) land(); }, early);
     await (anim || sleep(2300)); if (id !== runId) return; land();
@@ -890,7 +914,7 @@ function qtePhase(el, stamina, id) {
 }
 
 /* ============================ 見直す（リプレイ + AI ジャッジ席 + 質問タイム） ============================ */
-const rp = { mode: 'mine', idx: 0, paused: false, speed: 1, cam: 'broadcast', token: 0, playing: false, ended: false, tab: 'judge', eye: false, jtok: 0, cache: {}, gstats: { n: 0, hits: 0, points: 0 }, guessWait: null, landedIdx: -1 };
+const rp = { mode: 'mine', idx: 0, paused: false, speed: 1, cam: 'broadcast', token: 0, playing: false, ended: false, tab: 'ask', eye: false, jtok: 0, cache: {}, gstats: { n: 0, hits: 0, points: 0 }, guessWait: null, landedIdx: -1 };
 function rchipTxt(row, res) { if (row.sp === 'nv') return '点にならない *'; if (row.sp === 'extra') return '採点されない'; return res.fall ? '転倒' : row.goe >= 3 ? '着氷◎' : row.goe >= 1 ? '着氷○' : row.goe === 0 ? '標準' : '乱れ △'; }
 function rchipCls(row, res) { if (row.sp && row.sp !== 'ok') return 'bad'; return res.fall ? 'bad' : row.goe >= 1 ? 'good' : row.goe === 0 ? '' : 'warn'; }
 const shortName = n => n.length > 8 ? n.slice(0, 7) + '…' : n;
@@ -904,14 +928,14 @@ function enterReplay(opt = {}) {
   $$('#rp-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === 'mine'));
   $$('#rp-speed button').forEach(b => b.classList.toggle('on', b.dataset.v === '1')); $$('#rp-cam button').forEach(b => b.classList.toggle('on', b.dataset.v === 'broadcast'));
   $('#rp-prev').textContent = '前の技へ'; $('#rp-play').textContent = '一時停止'; $('#measure').hidden = true;
-  const eye = $('#rp-eye'); eye.hidden = !(S.has('judgeEye') && S.has('freezeAt')); eye.setAttribute('aria-pressed', 'false');
-  setTab(opt.tab || 'judge', true);
+  const eye = $('#rp-eye'); eye.hidden = true;   // 見直しは簡潔に（判定の目は出さない） eye.setAttribute('aria-pressed', 'false');
+  setTab(opt.tab || 'ask', true);   // 見直しの右側は「コーチに質問」だけ（ジャッジ席の札めくり・予想は出さない）
   const ch = $('#chips'); ch.innerHTML = '';
   lastRec.forEach((r, i) => { const b = mk('button', 'chip' + (r.result.fall ? ' fall' : ''), `<i>${i + 1}</i><span>${shortName(r.el.name)}</span>`); b.onclick = () => { A.play('click'); rpFrom(i); }; ch.append(b); });
   const log = $('#chat-log'); log.innerHTML = '';
   addMsg('ai', AI?.runtime?.local ? '気になる技があれば聞いてね（少し時間がかかります）' : '気になる技があれば聞いてね');
   renderGStat();
-  if (opt.still != null) { const r = lastRec[opt.still]; rp.token++; rp.playing = false; rpSetCur(opt.still); renderPane(opt.tab || 'judge', opt.still, { instant: true, startAfter: !!opt.startAfter }); S.playElement(r.type, { success: r.result.success, fall: r.result.fall, seed: r.seed }, 0); return; }
+  if (opt.still != null) { const r = lastRec[opt.still]; rp.token++; rp.playing = false; rpSetCur(opt.still); renderPane(opt.tab || 'ask', opt.still, { instant: true, startAfter: !!opt.startAfter }); S.playElement(r.type, { success: r.result.success, fall: r.result.fall, seed: r.seed }, 0); return; }
   rpFrom(0);
 }
 function rpSetCur(k) {
@@ -1141,10 +1165,10 @@ async function showResult() {
   const finalPcs = { ...sc.pcs, ss, co, pr: pv, sum, total: pcsTotal };
   const dv = dedVal(sc.deductions);
   const tk = () => A.playL('tick', 45);
-  await BC.rollNumber($('#kc-tes'), sc.tes, { ms: 1000, tick: tk, instant: rskip }); if (!alive()) return; await rs(250);
-  await BC.rollNumber($('#kc-pcs'), pcsTotal, { ms: 1000, tick: tk, instant: rskip }); if (!alive()) return; await rs(250);
-  $('#kc-ded').textContent = dv ? '−' + fmt(Math.abs(dv)) : '0.00'; $('#kc-ded').style.color = dv ? 'var(--bad)' : ''; await rs(500);
-  await BC.rollNumber($('#kc-total'), finalTotal, { ms: 2400, tick: i => A.playL('tick', 40), instant: rskip }); if (!alive()) return;
+  await BC.rollNumber($('#kc-tes'), sc.tes, { ms: 500, tick: tk, instant: rskip }); if (!alive()) return; await rs(150);
+  await BC.rollNumber($('#kc-pcs'), pcsTotal, { ms: 500, tick: tk, instant: rskip }); if (!alive()) return; await rs(150);
+  $('#kc-ded').textContent = dv ? '−' + fmt(Math.abs(dv)) : '0.00'; $('#kc-ded').style.color = dv ? 'var(--bad)' : ''; await rs(250);
+  await BC.rollNumber($('#kc-total'), finalTotal, { ms: 1200, tick: i => A.playL('tick', 40), instant: rskip }); if (!alive()) return;
   $('#kc-total').parentElement.classList.add('fin');
   const good = finalTotal >= 55;
   A.play('fanfare'); if (good) { S.celebrate(); BC.confetti(180); A.play('applause'); setTimeout(() => A.play('cheer'), 500); } else A.play('applause');
@@ -1191,12 +1215,8 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
   const pcsBox = $('#r-pcs'); pcsBox.innerHTML = '';
   const vals = { ss: finalPcs.ss, co: finalPcs.co, pr: finalPcs.pr };
   let ex = null; try { ex = G.explainPCS?.(finalPcs, log); } catch (e) {}
-  PCS_NAMES.forEach(([k, n], i) => {
-    const rr = (reasons && typeof reasons === 'object' && !Array.isArray(reasons) && reasons[k]) || (Array.isArray(reasons) && reasons[i]) || ex?.[k] || pcsFallbackReason(k, vals[k]);
-    const w = mk('div', 'pcw', `<div class="pc"><span>${n}</span><div class="mb"><i data-w="${clamp(vals[k] / 10 * 100, 0, 100)}"></i></div><b>${fmt(vals[k])}</b></div><p class="pcr">${rr}</p>`);
-    w.onclick = () => w.classList.toggle('open'); pcsBox.append(w);
-  });
-  pcsBox.append(mk('div', 'pcw tot', `<div class="pc"><span>PCS 合計</span><div style="flex:1;text-align:right;color:var(--ice2)">${fmt(sum)} × ${fmt(factor)}</div><b style="color:var(--gold)">${fmt(pcsTotal)}</b></div>`));
+  // 構成点は 1 行に（3 項目の内訳は小さく）
+  pcsBox.append(mk('div', 'sum-row pcs1', `<span>演技構成点 PCS<small>${PCS_NAMES.map(([k, n]) => `${n} ${fmt(vals[k])}`).join('・')}</small></span><b>${fmt(pcsTotal)}</b>`));
   const dedEl = $('#r-ded'); $('b', dedEl).textContent = dv ? '−' + fmt(Math.abs(dv)) : '0.00'; $('b', dedEl).style.color = dv ? 'var(--bad)' : '';
   const totEl = $('#r-total'); $('b', totEl).textContent = fmt(finalTotal);
   const comm = $('.comm'); comm.classList.remove('show', 'done'); $('#comm-text').textContent = ''; commLines = []; document.body.classList.remove('detail'); $('#btn-detail').textContent = 'くわしく';
@@ -1205,10 +1225,9 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
   $('#s-result').scrollTop = 0;
   const quick = !!dbg.instant, pace = ms => quick ? Promise.resolve() : sleep(ms);
   await pace(200);
-  for (const tr of $$('.rw', tb)) { if (!alive()) return; tr.classList.add('show'); if (!tr.classList.contains('ex')) { A.playL('click', 60); await pace(110); } }
-  tesEl.classList.add('show'); await pace(150);
-  $$('.pcw', pcsBox).forEach(p => { p.classList.add('show'); const i = $('i', p); if (i?.dataset.w) requestAnimationFrame(() => { i.style.width = i.dataset.w + '%'; }); });
-  await pace(300); dedEl.classList.add('show'); totEl.classList.add('show'); await pace(300);
+  $$('.rw', tb).forEach(tr => tr.classList.add('show'));   // 1 行ずつめくらず、一度に出す
+  tesEl.classList.add('show'); $$('.pcs1', pcsBox).forEach(p => p.classList.add('show')); dedEl.classList.add('show'); totEl.classList.add('show'); A.play('click');
+  await pace(200);
   if (!alive()) return;
   // 解説（Adaption）
   comm.classList.add('show');
@@ -1226,7 +1245,8 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
   if (0) $('#how-list').innerHTML = HOW.map(h => { const title = typeof h === 'string' ? h.split('：')[0] : (h.title || ''); const body = typeof h === 'string' ? h.split('：').slice(1).join('：') : (h.body || h.text || ''); return `<li><details><summary>${title}</summary><p>${body}</p></details></li>`; }).join('');
   const t = rp.gstats.n ? LD.titleFor(rp.gstats) : '';
   if (t) $('#title-card').innerHTML = `<small>あなたの称号（ジャッジ予想 ${rp.gstats.hits} / ${rp.gstats.n} 当たり）</small><h3>${t}</h3>`;
-  for (const s of ['#adv', '#how', ...(t ? ['#title-card'] : []), '#res-btns']) { $(s).hidden = false; void $(s).offsetWidth; $(s).classList.add('show'); await pace(200); }
+  // アドバイス・観戦ノート・称号は出さない（簡潔に）
+  for (const s of ['#res-btns']) { $(s).hidden = false; void $(s).offsetWidth; $(s).classList.add('show'); await pace(200); }
 }
 $('#btn-retry').onclick = () => { A.play('click'); startPerformance(); };
 $('#btn-rebuild').onclick = () => { A.play('click'); openBuilder(); };

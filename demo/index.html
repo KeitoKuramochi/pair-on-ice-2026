@@ -172,7 +172,7 @@
     <div class="rp-label" id="rp-label">自分の演技</div>
     <div class="rp-lower" id="rp-watch"></div>
     <div class="rp-side glass" id="rp-side">
-      <div class="tabs" id="rp-tabs" role="tablist">
+      <div class="tabs" id="rp-tabs" role="tablist" hidden>
         <button data-t="judge" class="on" role="tab">ジャッジ席</button>
         <button data-t="guess" role="tab">予想</button>
         <button data-t="ask" role="tab">質問</button>
@@ -180,7 +180,7 @@
       <div class="pane on" id="pane-judge" role="tabpanel"><div id="jbox"></div><div id="jevi"></div></div>
       <div class="pane" id="pane-cmp" role="tabpanel"><div id="cbox"></div><div id="cevi"></div></div>
       <div class="pane" id="pane-guess" role="tabpanel"><div id="gbox"></div><div class="row"><button class="btn small" id="g-next" hidden>つぎの技へ</button></div><div id="gstat" class="gstat"></div></div>
-      <div class="pane" id="pane-ask" role="tabpanel">
+      <div class="pane" id="pane-ask" role="tabpanel"><h3 class="ask-h">コーチに聞く</h3>
         <div class="chat-log" id="chat-log"></div>
         <div class="qchips" id="qchips"><button>この技は何？</button><button>どうしたら成功？</button><button>なぜこの点？</button></div>
         <form class="chat-in" id="chat-form"><input id="chat-input" placeholder="質問を入力" maxlength="80" autocomplete="off"><button class="btn small" type="submit">送る</button></form>
@@ -190,9 +190,9 @@
     <div class="rp-ctrl glass">
       <button class="ib" id="rp-prev" title="前の技へ">&#9198;</button>
       <button class="ib main" id="rp-play" title="再生 / 一時停止">一時停止</button>
-      <div class="seg" id="rp-speed"><button data-v="0.25">0.25x</button><button data-v="0.5">0.5x</button><button data-v="1" class="on">1x</button></div>
-      <div class="seg" id="rp-mode"><button data-v="mine" class="on">自分</button><button data-v="ideal">成功例</button></div>
-      <div class="seg" id="rp-cam"><button data-v="broadcast" class="on">中継</button><button data-v="judge">ジャッジ席</button><button data-v="close">寄り</button><button data-v="top">真上</button></div>
+      <div class="seg" id="rp-speed" hidden><button data-v="0.25">0.25x</button><button data-v="0.5">0.5x</button><button data-v="1" class="on">1x</button></div>
+      <div class="seg" id="rp-mode" hidden><button data-v="mine" class="on">自分</button><button data-v="ideal">成功例</button></div>
+      <div class="seg" id="rp-cam" hidden><button data-v="broadcast" class="on">中継</button><button data-v="judge">ジャッジ席</button><button data-v="close">寄り</button><button data-v="top">真上</button></div>
       <button class="ib eye" id="rp-eye" aria-pressed="false" hidden>判定の目</button>
       <button class="btn small" id="rp-next">得点発表へ</button>
     </div>
@@ -203,9 +203,9 @@
     <div class="kc">
       <div class="kc-sign"><span>KISS</span><i>&amp;</i><span>CRY</span></div>
       <div class="kc-board" id="kc-board">
-        <div class="kc-row"><span>技術点 <small>TES</small></span><b id="kc-tes">--</b></div>
-        <div class="kc-row"><span>演技構成点 <small>PCS</small></span><b id="kc-pcs">--</b></div>
-        <div class="kc-row"><span>減点</span><b id="kc-ded">--</b></div>
+        <div class="kc-row"><span>技術点 <small>技の点の合計</small></span><b id="kc-tes">--</b></div>
+        <div class="kc-row"><span>演技構成点 <small>滑りのうまさ・表現</small></span><b id="kc-pcs">--</b></div>
+        <div class="kc-row"><span>減点 <small>転倒など</small></span><b id="kc-ded">--</b></div>
         <div class="kc-total"><small>TOTAL</small><b id="kc-total">0.00</b></div>
       </div>
       <div class="kc-btns"><button class="btn" id="kc-next" hidden>点数表を見る</button></div>
@@ -217,13 +217,14 @@
     <div class="result-col">
       <div class="glass panel sheet" id="sheet">
         <div class="sheet-head"><small>SCORE SHEET</small><h2 id="sheet-title">点数表</h2></div>
+        <p class="howread">合計 ＝ <b>技術点</b>（7 つの技の点）＋ <b>演技構成点</b>（滑りのうまさ・表現）－ <b>減点</b>（転倒など）</p>
         <table class="tbl" id="tbl"><thead><tr><th>#</th><th>技</th><th>得点</th><th></th></tr></thead><tbody id="tbody"></tbody></table>
         <div class="sum-row" id="r-tes"><span>技術点 TES</span><b>0.00</b></div>
         <div class="pcs" id="r-pcs"></div>
         <div class="sum-row" id="r-ded"><span>減点</span><b>0.00</b></div>
         <div class="total" id="r-total"><small>TOTAL</small><b>0.00</b></div>
         <div class="comm"><small>コーチの講評</small><p id="comm-text"></p></div>
-        <div class="row"><button class="btn ghost small" id="btn-detail">くわしく</button></div>
+        <div class="row" hidden><button class="btn ghost small" id="btn-detail">くわしく</button></div>
       </div>
       <div class="glass panel adv" id="adv" hidden><h3>構成点を上げるには</h3><div class="advcards" id="adv-list"></div></div>
       <div class="glass panel how" id="how" hidden><h3>スケートの見方 3つ</h3><ul class="notes" id="how-list"></ul></div>

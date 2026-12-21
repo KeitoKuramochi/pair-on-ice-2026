@@ -90,7 +90,7 @@ function makeSeamless(buf) {
 // 同じ効果音が短い間に重ねて呼ばれたら 2 回目は鳴らさない（ボタンの処理と呼び先の両方で click を鳴らす、など）
 const SFX_GAP = 0.06;   // 秒
 const lastSfx = {};
-export function play(name) {
+export function play(name, vol = 1) {   // vol: 音量の倍率（拍手を小さめに鳴らすときなど）
   if (!ctx) return;
   const now = ctx.currentTime;
   if (now - (lastSfx[name] ?? -1) < SFX_GAP && ctx.state === 'running') return;
@@ -102,7 +102,7 @@ export function play(name) {
   const src = ctx.createBufferSource(); src.buffer = buf;
   const v = PITCH_VAR[name];
   if (v) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * v;
-  const g = ctx.createGain(); g.gain.value = GAIN[name] ?? 0.5;
+  const g = ctx.createGain(); g.gain.value = (GAIN[name] ?? 0.5) * vol;
   src.connect(g); g.connect(sfxBus);
   src.start();
 }
