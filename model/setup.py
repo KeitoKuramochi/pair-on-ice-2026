@@ -83,4 +83,4 @@ if not os.path.exists(os.path.join(BASE, "config.json")):
     print("元のモデル（文字の部分）:", BASE, f"（{len(sd)} 個の重み）")
 else:
     print("元のモデルはもうあります:", BASE)
-print("準備できました。次は: python model/serve.py")
+print("準備できました。次は: python model/start.py")
