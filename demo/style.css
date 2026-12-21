@@ -1,6 +1,7 @@
+[hidden]{display:none!important}
 /* PAIR ON ICE 2026 - 架空のテレビ中継デザイン
    色：深い藍の夜のリンク＋氷の白＋差し色 金 1 つ（赤・緑は「減点・ずれ」「OK」の意味だけに使う） */
-:root{
+:root{--zfill:linear-gradient(90deg,rgba(240,110,110,.55) 0 20%,rgba(240,160,85,.55) 20% 40%,rgba(232,210,110,.55) 40% 60%,#5fd690 60%);--ztrack:linear-gradient(90deg,rgba(240,110,110,.16) 0 20%,rgba(240,160,85,.16) 20% 40%,rgba(232,210,110,.16) 40% 60%,rgba(255,255,255,.1) 60%);
   --ink:#050b22; --navy:#0a1640; --navy2:#10224f; --line:rgba(190,222,255,.28);
   --ice:#eaf5ff; --ice2:#a6d3ff; --mute:#8fa8cc;
   --gold:#f5c242; --gold2:#ffe08a; --on-gold:#1b1400;
@@ -89,6 +90,7 @@ button{font-family:inherit}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .flash.on{animation:flash .5s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
+.switch[hidden]{display:none}
 .switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;margin:8px 8px 4px}
 .switch input{display:none}
 .switch .knob{width:50px;height:28px;border-radius:99px;background:rgba(255,255,255,.22);position:relative;transition:.25s}
@@ -176,9 +178,9 @@ button{font-family:inherit}
 .sb-sta{gap:10px;flex:1 1 150px;min-width:140px;border-left:1px solid var(--line)}
 .sb-sta small{font-size:10.5px;letter-spacing:.14em;color:var(--ice2);font-weight:700;white-space:nowrap}
 .sb-sta b{font:800 20px var(--num);min-width:2.2ch;text-align:right}
-.bar{flex:1;height:10px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
-.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4cc994,#b9f59a);transition:width .7s cubic-bezier(.2,.8,.2,1),background .3s}
-.bar i.low{background:linear-gradient(90deg,var(--bad),#ff9a6a);animation:blink .6s infinite alternate}
+.bar{flex:1;height:10px;border-radius:2px;background:var(--ztrack);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--zfill);transition:width .7s cubic-bezier(.2,.8,.2,1),background .3s}
+.bar i.low{animation:blink .6s infinite alternate}
 @keyframes blink{to{filter:brightness(1.6)}}
 .sb-cell.combo{opacity:0;transition:.2s}.sb-cell.combo.on{opacity:1;animation:bump .3s}.sb-cell.combo b{color:var(--gold)}
 @keyframes bump{50%{transform:scale(1.2)}}
@@ -439,3 +441,219 @@ body[data-screen=kc] .toast{top:auto;bottom:max(90px,12vh)}
 .gcard b{font-size:clamp(20px,2.4vw,30px);line-height:1.15;display:flex;flex-direction:column;align-items:center}.gcard b small{font-size:13px;opacity:.8;margin-top:4px}
 .g-btns button{white-space:nowrap}
 .coach{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,255,255,.05);font-size:13.5px;line-height:1.55}.coach .cwho{display:block;font-size:11.5px;color:var(--gold);font-weight:700;margin-bottom:2px}
+
+/* ---------- 作戦室（演技をつくる） ---------- */
+#s-builder.rb{display:block;padding:0}
+.rb-left{position:absolute;left:18px;top:18px;bottom:18px;width:min(60vw,800px);padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.rb-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rb-h{margin:0;font-size:18px;display:flex;align-items:baseline;gap:10px}
+.rb-h small{font-size:13px;font-weight:500;color:var(--ice2)}.rb-h small b{color:var(--gold);font:800 18px var(--num)}
+.rb-tbtn{display:flex;gap:6px}.rb-tbtn .btn.small{min-height:32px;padding:4px 11px;font-size:13px}
+/* 7 つの枠 */
+.rb-prog{display:flex;flex-direction:column;gap:9px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+#s-builder .slots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#s-builder .slot{position:relative;min-height:70px;border-radius:8px;border:1.5px dashed rgba(255,255,255,.25);background:rgba(255,255,255,.03);
+  display:flex;flex-direction:column;justify-content:space-between;padding:5px 7px 6px;cursor:pointer;transition:.15s}
+#s-builder .slot .no{position:static;font:900 12px var(--num);color:var(--mute)}
+#s-builder .slot .empty{align-self:center;margin:auto;color:rgba(255,255,255,.3);font-size:22px;line-height:1}
+#s-builder .slot.full{border:0;border-top:4px solid var(--c);background:rgba(255,255,255,.1)}
+#s-builder .slot.full .no{color:var(--c)}
+#s-builder .slot .nm{font-weight:800;font-size:12.5px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin:2px 0}
+#s-builder .slot .sb{font:800 15px var(--num);color:var(--gold)}
+#s-builder .slot .x{position:absolute;top:3px;right:6px;font-size:13px;opacity:0;color:var(--ice)}
+#s-builder .slot.full:hover{background:rgba(255,99,120,.18)}#s-builder .slot.full:hover .x{opacity:.9}
+#s-builder .slot.over{border-color:var(--gold);background:rgba(245,194,66,.15)}
+.rb-sum{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:end}
+.rb-sum small{display:block;font-size:12px;color:var(--ice2);font-weight:700}
+.rb-exp b{font:900 30px/1 var(--num);color:var(--gold)}
+.rb-sta small{display:flex;justify-content:space-between}.rb-sta small b{font:800 15px var(--num);color:var(--ice)}
+#s-builder .fc-bar{height:12px;margin-top:5px}
+.rb-risk{text-align:right}.rb-risk b{font-size:20px;font-weight:900}
+/* 技の一覧 */
+.rb-pick{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px}
+.rb-legend{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--mute)}
+.lv{font-style:normal;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.lv-s{background:rgba(94,230,168,.18);color:#7ff0bf}.lv-m{background:rgba(245,194,66,.18);color:var(--gold2)}.lv-h{background:rgba(255,99,120,.2);color:#ff9aa8}
+#s-builder .cards{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:0 4px 4px 0}
+#s-builder .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px}
+#s-builder .ecard{position:relative;overflow:hidden;padding:10px 12px 10px 16px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:104px}
+#s-builder .ecard .tband{position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.etop{display:flex;align-items:center;gap:6px}
+.ety{font-size:11.5px;font-weight:800;color:var(--c);letter-spacing:.04em}
+.eord{margin-left:auto;font-size:11.5px;font-weight:800;color:var(--on-gold);background:var(--gold);border-radius:4px;padding:0 6px}.eord:empty{display:none}
+#s-builder .ecard .q{position:static;margin-left:auto;width:22px;height:22px;flex:none}
+.eord:not(:empty)+.q{margin-left:0}
+#s-builder .ecard h4{margin:0;padding:0;font-size:15.5px;line-height:1.3;flex:1}
+.ebot{display:flex;align-items:center;gap:8px}
+.ept{font:900 22px/1 var(--num);color:var(--gold)}.ept small{font-size:12px;margin-left:2px;color:var(--ice2)}
+.est{margin-left:auto;font-size:11.5px;color:var(--mute)}
+#s-builder .ecard.used{opacity:1;filter:none;border-color:var(--gold);background:linear-gradient(160deg,rgba(245,194,66,.16),rgba(245,194,66,.03)),rgba(6,14,40,.86)}
+#s-builder .ecard.locked{opacity:.6;cursor:not-allowed}
+.ecnd{margin:0;font-size:12px;color:var(--gold2);font-weight:700}
+.rb-locked summary{cursor:pointer;font-size:13.5px;font-weight:800;color:var(--ice2);margin-bottom:8px}.rb-locked summary small{font-weight:500;color:var(--mute);margin-left:8px}
+/* コーチ */
+.rb-say{position:absolute;right:18px;width:min(34vw,460px);top:calc(var(--hy, 380px) - 30px);transform:translateY(-100%);
+  background:#fffdf7;color:#1c2240;border-radius:16px;padding:14px 18px;box-shadow:0 12px 34px rgba(0,10,40,.35);font-size:15.5px;line-height:1.6}
+.rb-say::after{content:"";position:absolute;bottom:-14px;left:calc(var(--hx, 1060px) - (100vw - 18px - min(34vw,460px)) - 12px);border:14px solid transparent;border-top-color:#fffdf7;border-bottom:0}
+.rb-name{font-size:12px;font-weight:800;letter-spacing:.12em;color:#a0263a;margin-bottom:2px}
+.rb-text{white-space:pre-wrap;max-height:calc(var(--hy, 380px) - 215px);overflow-y:auto;padding-bottom:6px;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent)}
+.rb-text b{color:#a0263a}
+.rb-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rb-acts:empty{display:none}
+.rb-acts button{font:700 14px var(--font);border-radius:8px;border:1.5px solid #16285e;background:#fff;color:#16285e;padding:6px 11px;cursor:pointer;text-align:left}
+.rb-acts button:hover{background:#16285e;color:#fff}.rb-acts button small{display:block;font-weight:500;font-size:12px;opacity:.8}
+.rb-say.typing .rb-text::after{content:"▍";animation:blink .8s infinite alternate;color:#a0263a}
+.rb-coach{position:absolute;right:18px;bottom:18px;width:min(34vw,460px);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rb-asks{display:flex;flex-wrap:wrap;gap:5px}
+.rb-asks .chip{font:700 12.5px var(--font);color:var(--ice);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.rb-asks .chip:hover{border-color:var(--gold);color:var(--gold2)}
+.rb-ask{display:flex;gap:6px}.rb-ask input{flex:1;min-width:0;font:inherit;font-size:15px;color:#fff;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:8px 12px;outline:none}
+.rb-ask input:focus{border-color:var(--gold)}.rb-ask .btn{min-height:40px;padding:6px 16px;font-size:15px}
+.rb-start{width:100%;min-height:50px;font-size:19px}.rb-start:disabled{opacity:.55;filter:grayscale(.5);cursor:not-allowed}
+.rb-left .rb-start{flex:none;min-height:50px}
+/* 観戦ノートと「本番でも使える」の印 */
+.real,.gameonly{display:inline-block;font-size:11.5px;font-weight:800;border-radius:4px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.real{background:#16285e;color:#fff}.gameonly{background:#e7e3d8;color:#6a6252}
+.rb-asks .real-c{border-color:rgba(245,194,66,.6);color:var(--gold2)}.rb-asks .note-c{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+.notes-pane[hidden]{display:none}
+.notes-pane{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:84vh;overflow-y:auto;padding:16px 18px;z-index:30;display:flex;flex-direction:column;gap:10px}
+.notes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.nt{border:1px dashed var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:13px}
+.nt b{font-size:14.5px}.nt small{font-size:12px;line-height:1.45}
+.nt.on{border:1px solid rgba(245,194,66,.45);background:rgba(245,194,66,.07);color:var(--ice)}
+.nt.on b{color:var(--gold2)}.nt-see{font-weight:800;font-size:13.5px;line-height:1.4}.nt.on small{color:var(--ice2)}
+.how h3 small{font-size:13px;font-weight:500;color:var(--ice2);margin-left:8px}
+
+/* ---------- 作戦室: ショートの 7 種類・種類ごとの見出し・レベル切り替え ---------- */
+.sp-check{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12.5px;color:var(--ice2)}
+.sp-check b{font-size:12.5px;margin-right:4px}.sp-check small{margin-left:auto;color:var(--mute);font-size:12px}
+.spc{padding:1px 8px;border-radius:999px;border:1px dashed rgba(255,255,255,.28);color:var(--mute);font-weight:700}
+.spc.ok{border:1px solid var(--c);color:var(--ice);background:color-mix(in srgb,var(--c) 22%,transparent)}
+.spc.ng{border:1px solid #ff6378;color:#ff9aa8;background:rgba(255,99,120,.14)}
+#s-builder .slot .no small{margin-left:5px;font:700 10.5px var(--font);color:var(--ice2)}
+#s-builder .slot.bad{border-top-color:#ff6378;background:rgba(255,99,120,.16)}
+#s-builder .slot.bad .sb em{font:800 11.5px var(--font);font-style:normal;color:#ff9aa8}
+#s-builder .slot .mv{position:absolute;right:4px;bottom:4px;display:flex;gap:2px;opacity:0;transition:.15s}
+#s-builder .slot:hover .mv,#s-builder .slot:focus-within .mv{opacity:1}
+#s-builder .slot .mv button{width:20px;height:20px;padding:0;border-radius:4px;border:1px solid var(--line);background:rgba(6,14,40,.8);color:var(--ice);font-size:13px;line-height:1;cursor:pointer}
+#s-builder .slot .mv button:disabled{opacity:.3;cursor:default}
+.cgrp{display:flex;flex-direction:column;gap:7px}
+.cgh{margin:2px 0 0;font-size:14.5px;display:flex;align-items:baseline;gap:9px;border-left:4px solid var(--c);padding-left:8px}
+.cgh small{font-size:12px;font-weight:500;color:var(--ice2)}
+.cgok{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:800;color:var(--gold)}
+.vsel{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mute)}
+.vsel span{margin-right:3px}
+.vsel button{min-width:26px;height:22px;padding:0 5px;border-radius:5px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ice2);font:800 12px var(--num);cursor:pointer}
+.vsel button.on{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.vsel button.lk{opacity:.45;border-style:dashed}
+.spng{white-space:nowrap;font-size:10.5px;font-weight:800;color:#ff9aa8;border:1px solid rgba(255,99,120,.5);border-radius:4px;padding:0 5px}
+#s-builder .ecard.nosp{background:linear-gradient(160deg,rgba(255,99,120,.07),rgba(255,255,255,.01)),rgba(6,14,40,.86)}
+/* 結果・見直し: 点にならない要素 */
+.rw.main.nv td{color:#ff9aa8}
+.spwhy{margin:4px 0;padding:6px 9px;border-radius:6px;background:rgba(255,99,120,.14);color:#ffc2cb;font-size:13.5px;line-height:1.45}
+.spwhy small{display:block;color:var(--ice2);font-size:11.5px}
+
+/* ---------- 技のくわしい説明（ポップアップ） ---------- */
+.ei-wrap[hidden]{display:none}
+.ei-wrap{position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:auto}
+.ei{position:relative;width:min(1180px,94vw);height:min(660px,88vh);display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);border-radius:14px;overflow:hidden;
+  background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 0 0 200vmax rgba(3,8,24,.72),0 18px 50px rgba(0,0,0,.5);border:1px solid var(--line);border-top:2px solid var(--gold)}
+.ei-vid{position:relative;background:transparent}
+.ei-vbar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.ei-vbar .seg,.ei-vbar .ib{background:rgba(6,14,40,.78)}
+.ei-novid{position:absolute;inset:0;display:grid;place-items:center;margin:0;background:rgba(6,14,40,.9);color:var(--ice2);font-size:14px}
+.ei-novid[hidden]{display:none}
+.ei-txt{display:flex;flex-direction:column;min-height:0;padding:14px 18px 12px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.01)),rgba(6,14,40,.96);border-left:1px solid var(--line)}
+.ei-head{display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.ei-head h2{margin:0;font-size:19px;line-height:1.25;flex:1}
+.ei-ty{font-size:12px;font-weight:800;color:var(--c);border:1px solid var(--c);border-radius:4px;padding:0 6px;white-space:nowrap}
+.ei-body{flex:1;min-height:0;overflow-y:auto;padding:8px 2px 4px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.5}
+.ei-body section h3{margin:0 0 2px;font-size:12.5px;color:var(--gold2);display:flex;align-items:baseline;gap:6px}
+.ei-body section h3 small{font-size:11px;font-weight:500;color:var(--mute)}
+.ei-body p{margin:0;color:var(--ice)}
+.ei-see{display:block;color:var(--ice);font-weight:800}
+.ei-bv{font:900 17px var(--num);color:var(--gold)}
+.ei-k{display:block;font-size:11px;color:var(--mute)}
+.ei-tb{border-collapse:collapse;font-size:12px;width:100%}
+.ei-tb th,.ei-tb td{padding:1px 6px;border-bottom:1px solid rgba(255,255,255,.08);text-align:right;white-space:nowrap}
+.ei-tb th{color:var(--mute);font-weight:700}
+.ei-tb td:first-child{text-align:left;color:var(--ice2);white-space:normal}
+.ei-tb td{font-family:var(--num);cursor:pointer}.ei-tb td:first-child{cursor:default;font-family:var(--font)}
+.ei-tb td.on{background:var(--gold);color:var(--on-gold);font-weight:900;border-radius:3px}
+.ei-tb td.na{color:rgba(255,255,255,.2);cursor:default}
+.ei-tb tr.ng td:first-child{color:#ff9aa8}.ei-tb tr.ng i{font-style:normal;font-size:10px;margin-left:4px}
+.ei-sp{margin:0;padding:6px 9px;border-radius:6px;font-size:13px}
+.ei-sp b{display:block;font-size:12.5px}
+.ei-sp.ok{background:rgba(94,230,168,.12)}.ei-sp.ok b{color:#7ff0bf}
+.ei-sp.ng{background:rgba(255,99,120,.14)}.ei-sp.ng b{color:#ff9aa8}
+.ei-game{font-size:12.5px;color:var(--ice2)}.ei-lock{margin-left:8px;color:var(--gold2);font-weight:700}
+.ei-acts{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+body.ei-on #s-builder > *,body.ei-on #s-lesson > *,body.ei-on #steps,body.ei-on #btn-voice{visibility:hidden}
+@media (max-height:740px){.ei{height:92vh}.ei-body{font-size:12.5px;gap:6px}.ei-head h2{font-size:17px}}
+/* レッスンの一覧: 技ごとの ? */
+.ls-row{display:flex;gap:4px;align-items:stretch}.ls-row .ls-it{flex:1}
+.ls-q{width:24px;flex:none;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ice);font-weight:800;cursor:pointer}
+.ls-it.nosp{opacity:.8}.ls-ng{font-style:normal;font-size:10px;color:#ff9aa8;margin-left:6px}
+.eord{white-space:nowrap}
+.ei-vbar .btn{background:rgba(6,14,40,.8);color:var(--ice);border-color:var(--line)}
+.ls-ng{white-space:nowrap}
+
+/* ---- 作戦室: 7 種類の枠 → 順番 ---- */
+#s-builder .rb-left{width:min(50vw,640px);gap:12px}
+.tp-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.tp{border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-left:5px solid var(--c);transition:background .15s}
+.tp.full{background:rgba(255,255,255,.08)}
+.tp.bad{border-left-color:#ff6378;background:rgba(255,99,120,.12)}
+.tp.open{background:rgba(255,255,255,.1);border-color:var(--c)}
+.tph{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:7.5em 1fr auto;align-items:center;gap:10px;padding:11px 14px;cursor:pointer}
+.tph:focus-visible{outline:3px solid var(--gold);outline-offset:-3px;border-radius:8px}
+.tpn{font-weight:900;font-size:15px;color:var(--c)}
+.tpe{font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tpe small{font:700 12px var(--font);color:var(--on-gold);background:var(--gold);border-radius:999px;padding:1px 9px}
+.tpe.empty{color:var(--gold2);font-weight:700}
+.tpa{font-style:normal;font-size:12.5px;color:var(--ice2)}
+.tp:hover .tpa{color:var(--gold2)}
+.tpr{margin:-4px 14px 8px;font-size:12.5px;color:var(--ice2)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:0 12px 12px}
+.opt{position:relative;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(6,14,40,.8);cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:.15s}
+.opt:hover{border-color:var(--gold);transform:translateY(-2px)}
+.opt.on{border:2px solid var(--gold);background:linear-gradient(160deg,rgba(245,194,66,.18),rgba(245,194,66,.04)),rgba(6,14,40,.85)}
+.opt.nosp{background:linear-gradient(160deg,rgba(255,99,120,.1),rgba(255,255,255,.01)),rgba(6,14,40,.85)}
+.opt.locked{opacity:.55;cursor:not-allowed}
+.opt .otop{display:flex;align-items:flex-start;gap:6px}
+.opt .otop b{flex:1;font-size:14.5px;line-height:1.3}
+.opt .q{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.1);color:var(--ice);font-weight:900;cursor:pointer;padding:0}
+.opt .q:hover{background:var(--gold);color:var(--on-gold)}
+.opt .ecnd{margin:0;font-size:12px;color:var(--gold2);font-weight:700}
+.opt .odesc{margin:0;font-size:12px;color:var(--ice2);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dsel{display:flex;gap:4px}
+.dsel button{flex:1;min-height:28px;padding:2px 6px;white-space:nowrap;letter-spacing:-.02em;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ice);font:700 12.5px var(--font);cursor:pointer}
+.dsel button:hover{border-color:var(--gold)}
+.dsel button.on{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.dsel button.lk{opacity:.4;border-style:dashed;cursor:not-allowed}
+.od-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.od{display:grid;grid-template-columns:2em 7.5em 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.07);border-left:5px solid var(--c)}
+.od.bad{border-left-color:#ff6378;background:rgba(255,99,120,.12)}
+.odn{font:900 20px var(--num);color:var(--gold)}
+.odt{font-weight:900;color:var(--c);font-size:14px}
+.ode{font-weight:800;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.odm{display:flex;gap:4px}
+.odm button{width:34px;height:30px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ice);font-size:16px;cursor:pointer}
+.odm button:hover:not(:disabled){border-color:var(--gold);color:var(--gold2)}
+.odm button:disabled{opacity:.25;cursor:default}
+.b-est{margin:0;font-size:15px}.b-est b{font:900 26px var(--num);color:var(--gold);margin:0 2px}
+.b-est small{display:block;font-size:12.5px;color:var(--ice2);margin-top:2px}
+.b-foot{display:flex;gap:8px}.b-foot .rb-start{flex:1}.b-foot .btn.ghost{flex:none;min-height:50px}
+.ode small{font:700 12px var(--font);color:var(--on-gold);background:var(--gold);border-radius:999px;padding:1px 9px}
+
+.opt .ost{margin:0;display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ice2)}
+.opt .ost b{font:800 14px var(--num);color:var(--ice);margin-left:2px}
+.bsum{margin-right:16px;font-size:14px}.b-est .bsum b{font-size:22px}.b-est b.low{color:#ff7a7a}
+.bbar{position:relative;display:block;height:10px;border-radius:3px;background:var(--ztrack);margin:6px 0 16px}
+.bbar>i{display:block;height:100%;border-radius:3px;background:var(--zfill);transition:width .3s,background-size .3s}
+.bbar u{position:absolute;top:0;height:10px;border-left:1px solid rgba(255,255,255,.35);text-decoration:none;font:700 10px var(--num);color:var(--ice2);padding-top:11px;transform:translateX(-50%);line-height:1}
+.b-est b.z1{color:#e8d27a}.b-est b.z2{color:#f0a25f}.b-est b.z3{color:#f07a7a}.b-est small b{font-size:inherit}
+
+/* 作戦室: 使う体力のバー（左から 緑 → 黄 → 橙 → 赤。使った分だけ濃くなる） */
+.bbar.zu{background:linear-gradient(90deg,rgba(95,214,144,.16) 0 40%,rgba(232,210,110,.16) 40% 60%,rgba(240,160,85,.16) 60% 80%,rgba(240,110,110,.16) 80%)}
+.bbar.zu>i{background:linear-gradient(90deg,#4fc982 0 40%,#e2c65a 40% 60%,#ec9446 60% 80%,#e86060 80%)}

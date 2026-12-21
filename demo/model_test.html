@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><title>model test</title>
+<style>html,body{margin:0;height:100%;background:#333}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// 人体モデルだけを表示する確認用ページ。?m=woman&y=1.5&d=0.6&az=0
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fixMat } from './scene/body.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x404040);
+sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const l = new THREE.DirectionalLight(0xffffff, 2); l.position.set(1, 3, 2); sc.add(l);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 50);
+const az = +(q.get('az') || 0), d = +(q.get('d') || 3.2), y = +(q.get('y') || 0.9);
+cam.position.set(Math.sin(az) * d, y, Math.cos(az) * d); cam.lookAt(0, y, 0);
+const names = (q.get('m') || 'woman').split(',');
+let x = -(names.length - 1) * 0.35;
+for (const n of names) {
+  const g = await new GLTFLoader().loadAsync('./models/' + n + '.glb');
+  g.scene.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(fixMat); });
+  g.scene.position.x = x; x += 0.7; sc.add(g.scene);
+  if (q.get('info')) g.scene.traverse(o => { if (o.isMesh) console.log('MESH', o.name, (Array.isArray(o.material) ? o.material : [o.material]).map(m => m.name + ':' + m.type + ':' + (m.map ? 'map' : '-') + ':' + m.transparent + ':' + m.alphaTest)); });
+}
+r.render(sc, cam); document.title = 'READY 0';
+</script></body></html>

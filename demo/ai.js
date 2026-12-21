@@ -140,7 +140,15 @@ export async function coachLive(el, result, grade = 'good') {
 // 見直しの画面に出すコーチのひとこと（学習した A）。なければ null
 export function coachLine(el, result, grade = 'good') {
   const c = modelA?.coach?.[el.id]?.[G.liveKind(result)];
-  return (c && (c[grade] || c.good)) || null;
+  let line = (c && (c[grade] || c.good)) || null;
+  if (!line) return null;
+  // 事前生成の行は代表的な結果で作ってあるので、実際の結果と食い違う行は使わない（画面の点と矛盾させない）
+  const goe = Math.round(result.goe ?? 0);
+  if (!result.fall && /転/.test(line)) return null;
+  if (goe >= 0 && /減点|マイナス/.test(line)) return null;
+  // 出来栄えの数字は実際の値に書きかえる
+  line = line.replace(/(出来栄え[はがも]?\s*)([+＋−\-]?\s*\d+(?:\.\d+)?)/g, (_, a) => a + (goe > 0 ? '+' : goe < 0 ? '−' : '') + Math.abs(goe));
+  return line;
 }
 
 // 同期・遅延ゼロ。学習した A の実況（何番目かも合わせる）があればそれ、なければルールベース

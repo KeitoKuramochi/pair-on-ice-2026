@@ -56,15 +56,17 @@ async function loadBGM() {
   bgmBeats = beats.filter((_, i) => i % 3 === ph);
 }
 
-export async function initAudio() {
-  if (initPromise) { try { await ctx.resume(); } catch (e) {} return initPromise; }
+// 何度呼ばれても AudioContext と読み込みは 1 回だけ。
+// initPromise は await より前に入れる（resume を待つ間に 2 回目が来ると、AudioContext が 2 つできて音が二重になるため）。
+export function initAudio() {
+  if (initPromise) { try { ctx.resume().catch(() => {}); } catch (e) {} return initPromise; }
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-  if (!AC) return;
+  if (!AC) return Promise.resolve();
   ctx = new AC();
   master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.connect(master);
-  try { await ctx.resume(); } catch (e) {}
-  initPromise = Promise.all([loadBGM(), ...Object.entries(FILES).map(([k, f]) => loadOne(k, f))])
+  const resumed = (async () => { try { await ctx.resume(); } catch (e) {} })();
+  initPromise = resumed.then(() => Promise.all([loadBGM(), ...Object.entries(FILES).map(([k, f]) => loadOne(k, f))]))
     .then(() => { if (buffers.glide) buffers.glide = makeSeamless(buffers.glide); });
   return initPromise;
 }
@@ -85,8 +87,14 @@ function makeSeamless(buf) {
   return out;
 }
 
+// 同じ効果音が短い間に重ねて呼ばれたら 2 回目は鳴らさない（ボタンの処理と呼び先の両方で click を鳴らす、など）
+const SFX_GAP = 0.06;   // 秒
+const lastSfx = {};
 export function play(name) {
   if (!ctx) return;
+  const now = ctx.currentTime;
+  if (now - (lastSfx[name] ?? -1) < SFX_GAP && ctx.state === 'running') return;
+  lastSfx[name] = now;
   let key = name;
   if (name === 'jump' || name === 'land') key = `${name}_${1 + Math.floor(Math.random() * 3)}`;
   const buf = buffers[key] || (name === 'jump' || name === 'land' ? buffers[`${name}_1`] : null);
@@ -101,8 +109,10 @@ export function play(name) {
 
 // ---------- 滑走音ループ ----------
 let glide = null;
+const fadingGlide = new Set();   // 止めている途中（フェードアウト中）の滑走音
 export function startGlide() {
   if (!ctx || !buffers.glide || glide) return;
+  cutFading(fadingGlide, (x) => x.g.gain, (x) => x.src);
   const src = ctx.createBufferSource(); src.buffer = buffers.glide; src.loop = true;
   src.loopStart = 0.02; src.loopEnd = buffers.glide.duration - 0.02;
   const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime);
@@ -112,11 +122,23 @@ export function startGlide() {
 }
 export function stopGlide() {
   if (!glide) return;
-  const { src, g } = glide; glide = null;
+  const x = glide, { src, g } = x; glide = null;
   const t = ctx.currentTime;
   g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
   g.gain.linearRampToValueAtTime(0, t + 0.35);
   try { src.stop(t + 0.4); } catch (e) {}
+  fadingGlide.add(x); src.addEventListener?.('ended', () => fadingGlide.delete(x));
+}
+
+// フェードアウト中の音を 0.08 秒で切る（止めた直後に同じ音を始めると、古い方の残りと新しい方が重なって聞こえるため）
+function cutFading(set, gainOf, srcOf) {
+  const t = ctx.currentTime;
+  for (const x of set) {
+    const g = gainOf(x);
+    try { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.08); } catch (e) {}
+    const s = srcOf(x); if (s) { try { s.stop(t + 0.1); } catch (e) {} }
+  }
+  set.clear();
 }
 
 // ---------- BGM（3 拍子ワルツを生成）----------
@@ -126,7 +148,8 @@ const PROG = [
   [36, [60, 64, 67]], [33, [60, 64, 69]], [41, [60, 65, 69]], [31, [59, 62, 67]],
   [36, [60, 64, 67]], [33, [60, 64, 69]], [38, [59, 62, 65]], [31, [59, 62, 67]],
 ];
-let bgm = null;   // { gain, timer, startT, beatSec, bpm, nextBeat, reverb }
+let bgm = null;   // { gain, timer, startT, beatSec, bpm, nextBeat, reverb }。鳴っている BGM は常にこの 1 本だけ
+const fadingBGM = new Set();   // 止めている途中（フェードアウト中）の BGM
 
 function makeImpulse(sec = 2.2, decay = 2.5) {
   const n = Math.floor(ctx.sampleRate * sec);
@@ -207,7 +230,8 @@ function startRealBGM() {
 }
 
 export function startBGM(bpm = 96) {
-  if (!ctx || bgm) return;
+  if (!ctx || bgm) return;   // すでに鳴っていれば何もしない（二重に始めない）
+  cutFading(fadingBGM, (x) => x.gain.gain, (x) => x.src);
   if (buffers.bgm && bgmBeats) return startRealBGM();
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, ctx.currentTime);
@@ -241,7 +265,8 @@ export function stopBGM() {
   b.gain.gain.cancelScheduledValues(t); b.gain.gain.setValueAtTime(b.gain.gain.value, t);
   b.gain.gain.linearRampToValueAtTime(0, t + 0.8);
   if (b.src) { try { b.src.stop(t + 0.9); } catch (e) {} }
-  setTimeout(() => { try { b.gain.disconnect(); } catch (e) {} }, 3000);
+  fadingBGM.add(b);
+  setTimeout(() => { fadingBGM.delete(b); try { b.gain.disconnect(); } catch (e) {} }, 3000);
 }
 
 // 音声時刻 → performance.now()/1000 基準へ

@@ -1,4 +1,5 @@
 // 判定・採点・講評・学び。DOM にも three.js にも依存しない純粋なロジック。
+import { spJudge, TYPE_LABEL, ELEMENTS, staminaFactor } from './data.js';
 
 const round2 = (x) => Math.round(x * 100) / 100 + 0; // -0 を 0 に
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -22,11 +23,6 @@ const FALL_P = { jump: 0.65, throw: 0.75, twist: 0.5, lift: 0.4, deathspiral: 0.
 const GOE_SUCCESS_BASE = { perfect: 3, great: 2, good: 1, miss: 1 };
 const GOE_FAIL_BASE = { perfect: -1, great: -1, good: -2, miss: -3 };
 
-function staminaFactor(s) {
-  const st = clamp(Number.isFinite(s) ? s : 100, 0, 100);
-  if (st >= 40) return 1 - (100 - st) * 0.0005;        // 100→1.0, 40→0.97
-  return 0.97 * Math.pow(st / 40, 1.5);                // 40 未満は強く下がる
-}
 
 export function resolveElement(el, { grade = 'good', stamina = 100, rng = Math.random } = {}) {
   const g = GRADE_ADJ[grade] !== undefined ? grade : 'miss';
@@ -79,10 +75,14 @@ export function pcsFeatures(log) {
 
 export function computeScores(log, factor = PCS_FACTOR_DEFAULT) {
   const items = log.elements || [];
-  const rows = items.map(({ el, result }) => ({
-    id: el.id, name: el.name, bv: result.bv, goe: result.goe,
-    goeScore: result.goeScore, total: result.total, fall: !!result.fall,
-  }));
+  // ショートの決まり（Rule 620-1）: 無価値（nv）と、採点されない追加の要素（extra）は 0 点
+  const sp = spJudge(items.map((x) => x.el));
+  const rows = items.map(({ el, result }, i) => {
+    const j = sp.items[i] || { status: 'ok', reason: '' };
+    const base = { id: el.id, name: el.name, fall: !!result.fall, sp: j.status, spReason: j.reason };
+    if (j.status !== 'ok') return { ...base, id: j.status === 'nv' ? el.id + '*' : el.id, bv: 0, goe: j.status === 'nv' ? -5 : 0, goeScore: 0, total: 0 };
+    return { ...base, bv: result.bv, goe: result.goe, goeScore: result.goeScore, total: result.total };
+  });
   const tes = round2(rows.reduce((a, r) => a + r.total, 0));
   const f = pcsFeatures(log);
   const errs = (log.beatErrorsMs || []).filter((e) => Number.isFinite(e)).map(Math.abs);
@@ -100,7 +100,7 @@ export function computeScores(log, factor = PCS_FACTOR_DEFAULT) {
   const pcsTotal = round2(sum * factor);
   const deductions = round2(-1.0 * f.falls);
   const total = round2(tes + pcsTotal + deductions);
-  return { rows, tes, pcs: { ss, co, pr, sum, factor, total: pcsTotal }, deductions, total };
+  return { rows, tes, pcs: { ss, co, pr, sum, factor, total: pcsTotal }, deductions, total, missing: sp.missing, spOk: sp.ok };
 }
 
 // ---------- 講評（ルールベースの仮実装）----------
@@ -114,8 +114,10 @@ export function commentary(scores, log) {
   const out = [];
   if (!rows.length) return ['演技の記録がありません。'];
   const seed = Math.round(scores.total * 100);
-  const best = rows.reduce((a, b) => (b.goe > a.goe || (b.goe === a.goe && b.bv > a.bv) ? b : a));
-  const worst = rows.reduce((a, b) => (b.goe < a.goe ? b : a));
+  const valid = rows.filter((r) => !r.sp || r.sp === 'ok');
+  const vr = valid.length ? valid : rows;
+  const best = vr.reduce((a, b) => (b.goe > a.goe || (b.goe === a.goe && b.bv > a.bv) ? b : a));
+  const worst = vr.reduce((a, b) => (b.goe < a.goe ? b : a));
   const falls = rows.filter((r) => r.fall);
 
   // 1) 立ち上がり / 最高の要素
@@ -130,6 +132,12 @@ export function commentary(scores, log) {
       `全体として堅実な滑り出しで、いちばん良かったのは${best.name}（出来栄え${fmt(best.goe)}）でした。`,
       `大きな加点には届きませんでしたが、${best.name}はまとまっていました。`,
     ], seed));
+  }
+
+  // ショートの決まりに合わない構成（Rule 620-1）
+  const bad = rows.filter((r) => r.sp && r.sp !== 'ok'), miss = scores.missing || [];
+  if (bad.length || miss.length) {
+    out.push(`ショートの決まりに合わない構成でした。${bad.length ? `${bad.map((r) => r.name).join('、')}は点になりません。` : ''}${miss.length ? `${miss.map((t) => TYPE_LABEL[t]).join('・')}が入っておらず、その分の点を取りこぼしています。` : ''}`);
   }
 
   // 2) 転倒 / 乱れ
@@ -158,7 +166,7 @@ export function commentary(scores, log) {
   // 4) 総括
   out.push(`技術点${scores.tes.toFixed(2)}、演技構成点${scores.pcs.total.toFixed(2)}、減点${scores.deductions.toFixed(2)}で総合${scores.total.toFixed(2)}。` +
     (scores.pcs.co >= 7 ? '構成も工夫されていました。' : '要素の並びにもう一工夫あるとさらに良くなります。'));
-  return out.slice(0, 5);
+  return out.length > 5 ? [...out.slice(0, 4), out[out.length - 1]] : out;
 }
 
 // ---------- 学び（初心者向け） ----------
@@ -215,8 +223,8 @@ export function lessonsFor(scores, log) {
   const items = log.elements || [];
   const rowOf = (i) => scores.rows[i] || {};
   const struggled = items
-    .map((x, i) => ({ el: x.el, goe: rowOf(i).goe ?? 0, fall: !!rowOf(i).fall }))
-    .filter((x) => x.fall || x.goe <= 0)
+    .map((x, i) => ({ el: x.el, goe: rowOf(i).goe ?? 0, fall: !!rowOf(i).fall, sp: rowOf(i).sp }))
+    .filter((x) => (!x.sp || x.sp === 'ok') && (x.fall || x.goe <= 0))
     .sort((a, b) => (b.fall - a.fall) || (a.goe - b.goe));
   let chosen = struggled;
   if (!chosen.length && items.length) {
@@ -239,15 +247,9 @@ export function lessonsFor(scores, log) {
 // =====================================================================
 
 // 実況での読み（アナウンサーふうの呼び方）
-export const SPOKEN = {
-  '2T': 'ダブルトウループ', '3T': 'トリプルトウループ', '3S': 'トリプルサルコウ',
-  '3T+2T': 'トリプルトウループ、ダブルトウループのコンビネーション',
-  '3STh': 'スロートリプルサルコウ', '3LoTh': 'スロートリプルループ', '3FTh': 'スロートリプルフリップ',
-  '2Tw3': 'ダブルツイスト', '3Tw3': 'トリプルツイスト',
-  '5ALi3': 'グループ5、アクセルラッソーリフト', '5RLi4': 'グループ5、リバースラッソーリフト',
-  'PCoSp4': 'ペアコンビネーションスピン', 'FiDs4': 'フォワードインサイドデスパイラル',
-  'BiDs4': 'バックインサイドデスパイラル', 'StSq3': 'ステップシークエンス', 'StSq4': 'ステップシークエンス',
-};
+const SPOKEN_FAM = { Li3: 'グループ3、ヒップリフト', Li5A: 'グループ5、アクセルラッソーリフト', Li5R: 'グループ5、リバースラッソーリフト',
+  FiDs: 'フォワードインサイドデススパイラル', BiDs: 'バックインサイドデススパイラル', combo: 'トリプルトウループ、ダブルトウループのコンビネーション' };
+export const SPOKEN = Object.fromEntries(ELEMENTS.map((e) => [e.id, SPOKEN_FAM[e.fam] || e.name.replace(/（.*）/, '').replace('スロー ', 'スロー')]));
 
 // 実況の言い回しのもと。実際の放送の言い回しを手本に、固有名詞を除いて整えたもの。
 export const LIVE_POOL = {
@@ -345,15 +347,15 @@ const WATCH = {
   step: ['曲の拍に合ったステップか', '2 人の動きとターンのタイミングがそろっているか', 'スピードを保ったまま止まらずに滑れているか'],
 };
 export function watchPoints(el) {
-  const base = (WATCH[el.type] || WATCH.jump).slice(0, 3);
-  if (/\+/.test(el.id)) base[2] = '1 本目の着氷から 2 本目へ、流れが切れずにつながるか';
-  return base;
+  return (WATCH[el.type] || WATCH.jump).slice(0, 3);
 }
 
 // ---------- 点数の理由 ----------
 const sgn = (x) => (x >= 0 ? '+' : '') + x;
 const f2 = (x) => Number(x).toFixed(2);
 export function explainRow(row, el, result) {
+  if (row.sp === 'nv') return `基礎点 0（記号 *）。${row.spReason}。本物のショートでは、決められていない要素を滑ると、その枠はふさがったまま点にならない。${row.fall ? '転倒の 1.00 の減点は別に入ります。' : ''}`;
+  if (row.sp === 'extra') return `基礎点 0。${row.spReason}。本物のショートでは、追加の要素は採点されない。${row.fall ? '転倒の 1.00 の減点は別に入ります。' : ''}`;
   const goe = result?.goe ?? row.goe, bv = row.bv, gs = row.goeScore, tot = row.total;
   const head = `基礎点 ${f2(bv)} ＋ 出来栄え点 ${gs >= 0 ? '+' : ''}${f2(gs)}（出来栄え ${sgn(goe)}、基礎点の ${Math.abs(goe) * 10}%）＝ ${f2(tot)}。`;
   let why;
@@ -362,8 +364,7 @@ export function explainRow(row, el, result) {
   else if (goe === 0) why = '必要な条件は満たした標準の出来栄えです。';
   else if (goe <= 2) why = '流れや 2 人のそろいに良い点があり、加点になりました。';
   else why = '高さ・流れ・そろいがそろった、大きな加点です。';
-  const combo = /\+/.test(el.id) ? '連続ジャンプの出来栄えは、基礎点の高いほうのジャンプを軸に評価されます。' : '';
-  return `${head}${why}${combo}`;
+  return `${head}${why}`;
 }
 
 export function explainPCS(pcs, log) {
@@ -372,7 +373,7 @@ export function explainPCS(pcs, log) {
     ? `止まらず滑り切れたため、${pcs.ss.toFixed(2)} と高めです。`
     : `${[f.stops ? `途中の停止 ${f.stops} 回` : '', f.falls ? `転倒 ${f.falls} 回` : ''].filter(Boolean).join('・')}が滑りの流れを切り、${pcs.ss.toFixed(2)} になりました。` +
       (f.minSta < 25 ? 'スタミナを使い切ったことも響いています。' : '');
-  const co = `要素の種類は ${f.typeCount} 種類、いちばん難しい${f.hardName ? `「${f.hardName}」` : '要素'}は` +
+  const co = `${f.typeCount >= 7 ? 'ショートの 7 種類がそろい、' : `要素の種類は ${f.typeCount} 種類、`}いちばん難しい${f.hardName ? `「${f.hardName}」` : '要素'}は` +
     `${f.late ? '後半' : '前半'}に置かれ、${pcs.co.toFixed(2)}。` + (f.late ? '見せ場を後半に積む構成が評価されました。' : '難しい技を後半に置くと構成点が伸びます。');
   const pr = `音楽とのずれは平均 ${f.meanErr}ms、成功は ${f.n} 要素中 ${f.succ}。${pcs.pr.toFixed(2)} は` +
     (f.meanErr <= 60 ? '曲の拍によく乗れた表現です。' : f.meanErr <= 130 ? '拍に遅れる場面があった分の評価です。' : '音楽との噛み合いが弱かった評価です。');
@@ -416,13 +417,6 @@ export function adviceForPCS(scores, log) {
     out.push({ component: 'ss', gainVal: d,
       title: 'スタミナの配分を考える',
       text: `最低スタミナは ${f.minSta} まで下がりました。体力を食うリフトや大技を続けず、間にスピンやステップをはさんで回復させましょう。`,
-      gain: gainStr(d) });
-  }
-  if (f.typeCount < 5) {
-    const d = (5 - f.typeCount) * 0.6;
-    out.push({ component: 'co', gainVal: d,
-      title: '技の種類を増やす',
-      text: `技の種類は ${f.typeCount} 種類でした。ジャンプ・スロー・ツイスト・リフト・スピン・スパイラル・ステップをまんべんなく入れると構成の点が上がります。`,
       gain: gainStr(d) });
   }
   if (!f.late) {

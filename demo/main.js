@@ -4,6 +4,10 @@
 import * as LD from './ui/labdata.js';
 import * as BC from './ui/bc.js';
 import * as LU from './ui/labui.js';
+import { createCoachRoom } from './ui/coachroom.js';
+import { createNotes, noteFor } from './ui/notes.js';
+import { createLesson } from './ui/lesson.js';
+import { createElInfo } from './ui/elinfo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -63,8 +67,7 @@ const S = {
 const dbg = { instant: false };   // #hash のデバッグ入口で、演出を飛ばして最終状態を撮るため
 
 /* ============================ 画面遷移 ============================ */
-const MODE = { title: 'title', lab: 'title', camera: 'title', reveal: 'select', role: 'select', builder: 'select', watch: 'perform', perform: 'perform', replay: 'perform', kc: 'result', result: 'result' };
-const STEP_OF = { watch: 0, builder: 1, perform: 1, replay: 2, kc: 3, result: 3 };
+const MODE = { title: 'title', lab: 'title', camera: 'title', reveal: 'select', role: 'select', builder: 'room', watch: 'perform', perform: 'perform', replay: 'perform', kc: 'result', result: 'result' };
 let current = 'title';
 function goto(name) {
   current = name;
@@ -74,9 +77,8 @@ function goto(name) {
   $('#btn-pause').hidden = name !== 'perform';
   $('#who').hidden = name !== 'replay'; $('#who-n').textContent = pairName;
   if (name !== 'watch') { wPaused = false; }
-  $('#btn-voice').hidden = !['watch', 'perform', 'replay'].includes(name);
-  const st = STEP_OF[name]; $('#steps').hidden = st === undefined || name === 'perform' || name === 'watch';
-  if (st !== undefined) $$('#steps span').forEach(x => x.classList.toggle('on', +x.dataset.s === st));
+  $('#btn-voice').hidden = !['watch', 'perform', 'replay', 'builder'].includes(name);
+  if (name === 'builder') roomSync();
   if (name !== 'watch' && name !== 'perform') speechSynthesis?.cancel?.();
   if (name === 'camera') startCamera(); else if (name !== 'camera') stopCamera();
   if (name !== 'kc' && name !== 'result') S.call('kissAndCry', null, false);
@@ -103,17 +105,6 @@ $('#btn-start').onclick = async () => {
 };
 
 /* ============================ 学習ラボ（S5） ============================ */
-let labFrom = 'title';
-async function openLab() {
-  labFrom = current === 'result' ? 'result' : 'title';
-  await LD.loadLabModule();
-  const sm = await LD.summary();
-  LU.renderLab($('#lab-root'), sm);
-  goto('lab');
-}
-$('#btn-lab').onclick = async () => { await A.init(); A.play('click'); openLab(); };
-$('#btn-res-lab').onclick = () => { A.play('click'); openLab(); };
-$('#lab-back').onclick = () => { A.play('click'); goto(labFrom); };
 LD.loadLabModule();
 
 /* ============================ カメラ ============================ */
@@ -152,25 +143,6 @@ function squareCanvas(src, sw, sh, mirror = false, zoom = 1) {
   return c;
 }
 
-function drawDefaultFace() {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const x = c.getContext('2d');
-  const bg = x.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#bfe8ff'); bg.addColorStop(1, '#e9f7ff');
-  x.fillStyle = bg; x.fillRect(0, 0, 512, 512);
-  x.fillStyle = '#3a2a40'; x.beginPath(); x.ellipse(256, 230, 190, 200, 0, 0, 7); x.fill();       // 髪(後ろ)
-  x.fillStyle = '#ffd9bf'; x.beginPath(); x.ellipse(256, 270, 150, 175, 0, 0, 7); x.fill();       // 顔
-  x.fillStyle = '#3a2a40'; x.beginPath(); x.ellipse(256, 130, 165, 90, 0, Math.PI, 0); x.fill();   // 前髪
-  x.beginPath(); x.moveTo(110, 150); x.quadraticCurveTo(170, 260, 215, 150); x.fill();
-  x.fillStyle = '#2a1d33';
-  [[195, 280], [317, 280]].forEach(([ex, ey]) => { x.beginPath(); x.ellipse(ex, ey, 17, 24, 0, 0, 7); x.fill();
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(ex + 5, ey - 8, 7, 0, 7); x.fill(); x.fillStyle = '#2a1d33'; });
-  x.fillStyle = 'rgba(255,100,150,.45)';
-  [[150, 335], [362, 335]].forEach(([cx, cy]) => { x.beginPath(); x.ellipse(cx, cy, 32, 20, 0, 0, 7); x.fill(); });
-  x.strokeStyle = '#c0394f'; x.lineWidth = 8; x.lineCap = 'round';
-  x.beginPath(); x.arc(256, 345, 42, 0.2 * Math.PI, 0.8 * Math.PI); x.stroke();
-  return c;
-}
-
 async function countdownShot() {
   if (camBusy || !stream) return; camBusy = true;
   $('#btn-shoot').disabled = true;
@@ -194,13 +166,14 @@ $('#file').onchange = e => {
   img.onerror = () => { $('#cam-msg').textContent = '画像を読み込めませんでした。'; };
   img.src = url; e.target.value = '';
 };
-$('#btn-noface').onclick = () => { A.play('click'); rawFace = drawDefaultFace(); finalFace = rawFace; useFace(); };
+// 顔なし: 似顔絵などは貼らず、モデルの顔のまま進む
+$('#btn-noface').onclick = () => { A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); goto('role'); };
 
 async function beginReview() {
   enhFace = null;
   setReview(true);
   const real = !!AI?.enhanceFace || YC?.isRealYouCam?.();
-  $('#yc-note').textContent = real ? 'YouCam で整えます（接続できない場合は簡易補正）。' : 'デモ版: この端末の中だけの簡易補正です。';
+  $('#yc-note').textContent = '肌の明るさや色味を整えます。';
   drawPreview(rawFace);
   $('#cam-msg').textContent = 'OK？';
   if ($('#yc-toggle').checked) await applyEnhance();
@@ -208,7 +181,7 @@ async function beginReview() {
 function drawPreview(c) { const x = prev.getContext('2d'); x.clearRect(0, 0, 512, 512); x.drawImage(c, 0, 0, 512, 512); }
 async function applyEnhance() {
   if (!enhFace) {
-    $('#cam-msg').textContent = 'YouCam で整え中…';
+    $('#cam-msg').textContent = '整えています…';
     try { enhFace = (AI?.enhanceFace ? await AI.enhanceFace(rawFace) : await YC?.enhanceFace(rawFace)) || rawFace; } catch (e) { console.warn(e); enhFace = rawFace; }
     $('#cam-msg').textContent = 'OK？';
   }
@@ -223,7 +196,7 @@ $('#btn-retake').onclick = () => { A.play('click'); setReview(false); $('#cam-ms
 $('#btn-ok').onclick = () => { A.play('click'); finalFace = ($('#yc-toggle').checked && enhFace) ? enhFace : rawFace; useFace(); };
 
 function drawFaces() {
-  [['#face-prev', 160], ['#rv-face', 200], ['#hud-face', 96], ['#who-face', 96]].forEach(([q, n]) => { const c = $(q); if (!c || !finalFace) return; const x = c.getContext('2d'); x.clearRect(0, 0, n, n); x.drawImage(finalFace, 0, 0, n, n); });
+  [['#face-prev', 160], ['#rv-face', 200], ['#hud-face', 96], ['#who-face', 96]].forEach(([q, n]) => { const c = $(q); if (!c) return; c.style.visibility = finalFace ? '' : 'hidden'; if (!finalFace) return; const x = c.getContext('2d'); x.clearRect(0, 0, n, n); x.drawImage(finalFace, 0, 0, n, n); });
 }
 let revealT = 0;
 function useFace() {
@@ -251,10 +224,23 @@ $('#btn-role-skip').onclick = () => { A.play('click'); roleDone(); openBuilder()
 
 /* ============================ 保存・解放・バッジ ============================ */
 const SAVE_KEY = 'pairOnIce.v1';
-const blankSave = () => ({ plays: 0, bestTotal: 0, bestTES: 0, bestPCS: 0, perfectCount: 0, noFallRuns: 0, unlocked: [], badges: [], lastProgram: [], voice: false });
+const blankSave = () => ({ plays: 0, bestTotal: 0, bestTES: 0, bestPCS: 0, perfectCount: 0, noFallRuns: 0, unlocked: [], badges: [], lastProgram: [] });
 let save = blankSave();
 try { save = Object.assign(blankSave(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 初回 */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+// 観戦ノート（本番の試合を見るときに使える知識）。演技中は知らせを出さない
+let NB = null;
+const notesBook = () => NB || (NB = createNotes(save, persist, (n, c, t) => {
+  renderNoteChip();
+  if (current !== 'perform' && current !== 'watch') toast(`観戦ノートに「<b>${n.title}</b>」を書いたで（${c} / ${t}）`, 2600);
+}));
+function renderNoteChip() { const b = document.querySelector('[data-c=notes]'); if (b) b.textContent = `観戦ノート ${notesBook().count()} / ${notesBook().total}`; }
+$('#notes-close').onclick = () => { $('#notes-pane').hidden = true; A.play('click'); };
+function openNotes() {
+  const N = notesBook(), pane = $('#notes-pane');
+  $('#notes-list').innerHTML = N.html(); $('#notes-n').textContent = `${N.count()} / ${N.total}`;
+  pane.hidden = false; A.play('click');
+}
 const pickD = n => (G && G[n] !== undefined) ? G[n] : (D && D[n] !== undefined ? D[n] : undefined);
 
 const UNLOCKS = (() => {
@@ -270,11 +256,11 @@ const BADGES = (Array.isArray(D.BADGES) && D.BADGES.length) ? D.BADGES : [
   { id: 'high', label: '60点超え', test: s => s.bestTotal >= 60 },
 ];
 const condText = u => u.condition || u.cond || u.text || u.desc || '条件を満たすと解放';
-const isLocked = id => UNLOCKS.some(u => u.id === id) && !save.unlocked.includes(id);
+const isLocked = id => UNLOCKS.some(u => (u.ids || [u.id]).includes(id) && !save.unlocked.includes(u.key || u.id));
 const gStats = () => ({ plays: save.plays, bestTotal: save.bestTotal, bestTES: save.bestTES, bestPCS: save.bestPCS, perfectCount: save.perfectCount, noFallRuns: save.noFallRuns });
 function checkProgress() {
   const st = gStats(), newU = [], newB = [];
-  UNLOCKS.forEach(u => { if (!save.unlocked.includes(u.id)) { let ok = false; try { ok = !!u.test(st); } catch (e) {} if (ok) { save.unlocked.push(u.id); newU.push(u); } } });
+  UNLOCKS.forEach(u => { const k = u.key || u.id; if (!save.unlocked.includes(k)) { let ok = false; try { ok = !!u.test(st); } catch (e) {} if (ok) { save.unlocked.push(k); newU.push(u); } } });
   BADGES.forEach(b => { if (!save.badges.includes(b.id)) { let ok = false; try { ok = !!b.test(st); } catch (e) {} if (ok) { save.badges.push(b.id); newB.push(b); } } });
   persist(); return { newU, newB };
 }
@@ -283,7 +269,7 @@ const sleepSkip = ms => sleep(ms);
 
 function renderStats() {
   const t = save.plays ? `ベスト <b>${fmt(save.bestTotal)}</b>　演技 <b>${save.plays}</b> 回　バッジ <b>${save.badges.length}</b>` : '';
-  $('#title-stats').innerHTML = t; $('#b-stats').innerHTML = save.plays ? `（ベスト ${fmt(save.bestTotal)} / ${save.plays} 回演技）` : '';
+  $('#title-stats').innerHTML = t; $('#b-stats') && ($('#b-stats').innerHTML = save.plays ? `（ベスト ${fmt(save.bestTotal)} / ${save.plays} 回演技）` : '');
 }
 renderStats();
 
@@ -306,124 +292,205 @@ const TYPES = {
 };
 const tmeta = t => TYPES[t] || { label: t, code: '??', color: '#fff' };
 const glyph = t => `<span class="glyph" style="--c:${tmeta(t).color}">${tmeta(t).code}</span>`;
-const allowDup = ELEMENTS.length < PROGRAM_SIZE;
+const { FAMILIES, SP_SLOTS, SP_TYPES, spJudge } = D;
+const famById = id => FAMILIES.find(f => f.vars.some(v => v[0] === id));
 const elById = id => ELEMENTS.find(e => e.id === id);
-const maxSt = Math.max(...ELEMENTS.map(e => e.stamina));
-let slots = Array(PROGRAM_SIZE).fill(null), program = [], filterT = 'all', sortK = 'std', focusSlot = -1;
+let slots = Array(PROGRAM_SIZE).fill(null), program = [];
+let ackKey = '';             // コーチの「このまま」を選んだ構成
 
+// ---- 作戦室: 1) 7 種類の枠ごとに技を選ぶ → 2) 順番を決める ----
+// ショートは 7 種類を 1 つずつ（Rule 620）。枠に種類の名前が付いているので、決まりが形でわかる。
+// ショートで使えない技（SP 外）は出さない
+let bStep = 'pick', openType = null;
+const ROT = { '2': 'ダブル', '3': 'トリプル' };
+const famVars = f => f.vars.map(v => elById(v[0]));
+const lockOf = id => UNLOCKS.find(u => (u.ids || [u.id]).includes(id));
+const typeAt = t => slots.findIndex(id => id && elById(id).type === t);
+// 難しさの選択肢: [{ label, el, locked }]
+function choices(f) {
+  if (f.vars.length < 2) return [];
+  return f.vars.map(v => ({ label: f.vlab === 'レベル' ? `レベル${v[2]}` : ROT[v[2]] || v[2], el: elById(v[0]), locked: isLocked(v[0]), lv: [v[2]] }));
+}
+const diffLabel = e => { const f = famById(e.id), c = choices(f).find(x => x.lv.includes(famVar(e)[2])); return c ? c.label : ''; };
+const famVar = e => famById(e.id).vars.find(v => v[0] === e.id);
 function restoreSlots() {
-  const ids = (save.lastProgram || []).filter(id => elById(id) && !isLocked(id)).slice(0, PROGRAM_SIZE);
-  slots = Array(PROGRAM_SIZE).fill(null); ids.forEach((id, i) => { slots[i] = id; });
+  // 前回の構成。種類ごとに 1 つだけ残す
+  const seen = new Set();
+  slots = Array(PROGRAM_SIZE).fill(null);
+  (save.lastProgram || []).slice(0, PROGRAM_SIZE).forEach((id, i) => { const e = id && elById(id); if (!e || !e.sp || isLocked(id) || seen.has(e.type)) return; seen.add(e.type); slots[i] = id; });
 }
-const usableEls = () => ELEMENTS.filter(e => !isLocked(e.id));
-
-function buildTabs() {
-  const types = Object.keys(TYPES).filter(t => ELEMENTS.some(e => e.type === t));
-  const tabs = $('#ftabs'); tabs.innerHTML = '';
-  [['all', 'すべて'], ...types.map(t => [t, tmeta(t).label])].forEach(([v, l]) => {
-    const b = mk('button', v === filterT ? 'on' : '', l); b.onclick = () => { filterT = v; A.play('click'); buildTabs(); buildCards(); }; tabs.append(b);
-  });
+function setPick(id) {
+  const e = elById(id); if (!e || !e.sp) return;
+  if (isLocked(id)) { A.play('miss'); toast(`${e.name} は <b>${condText(lockOf(id))}</b>`, 2400); return; }
+  const j = typeAt(e.type), old = j >= 0 ? elById(slots[j]) : null;
+  if (old && old.id === id) return;
+  if (j >= 0) slots[j] = id; else { const i = slots.indexOf(null); if (i < 0) return; slots[i] = id; }
+  A.play('click');
+  // 選んだら、まだ空いている次の種類を開く（難しさを変えただけなら開いたまま）
+  if (!old || famById(old.id) !== famById(id)) { const nx = SP_TYPES.find(t => typeAt(t) < 0); openType = nx || null; }
+  renderBuilder();
+  CR.onAdd(e, old ? { replaced: old } : undefined);
 }
-function cardEl(e) {
-  const lock = isLocked(e.id), u = UNLOCKS.find(x => x.id === e.id);
-  const c = mk('div', 'ecard' + (lock ? ' locked' : ''), `<span class="bvtag">${e.bv.toFixed(2)}</span><h4>${lock ? '<span class="lockg">LOCK</span>' : ''}${e.name}</h4>
-    <p>${lock ? condText(u) : (e.desc || '')}</p>
-    <div class="stat"><span>成功率</span><div class="mb"><i style="width:${Math.round(e.rate * 100)}%"></i></div><b>${Math.round(e.rate * 100)}%</b></div>
-    <div class="stat"><span>スタミナ</span><div class="mb"><i class="st" style="width:${Math.round(e.stamina / maxSt * 100)}%"></i></div><b>-${e.stamina}</b></div>`);
-  c.dataset.id = e.id; c.tabIndex = 0; c.setAttribute('role', 'button');
-  if (lock) { c.title = condText(u); c.onclick = () => { A.play('miss'); toast(`${e.name} は <b>${condText(u)}</b>`, 2400); }; }
-  else {
-    c.draggable = true; c.onclick = () => addEl(e.id);
-    c.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'card:' + e.id); ev.dataTransfer.effectAllowed = 'copyMove'; };
-  }
-  c.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); c.onclick(); } };
+// 体力バーの下のひとこと。60・40・20 を切るごとに成功率が下がる
+function zoneHint() {
+  const pc = f => Math.round((1 - f) * 100);
+  return `体力を <b class="z1">40</b>・<b class="z2">60</b>・<b class="z3">80</b> より多く使うと、そのあとの技の成功率が下がる（${D.STAMINA_ZONES.slice(1).map(x => `−${pc(x.f)}%`).join('・')}）`;
+}
+// 技を選ぶ基準になる 3 つの数字
+const stLine = e => `<span>基礎点 <b>${e.bv.toFixed(2)}</b></span><span>成功率 <b>${Math.round(e.rate * 100)}</b>%</span><span>体力 <b>${e.stamina}</b></span>`;
+function optCard(f) {
+  const cur = slots.map(elById).find(x => x && famById(x.id) === f);
+  const ch = choices(f), allLock = famVars(f).every(e => isLocked(e.id));
+  const base = cur || ([...ch].reverse().find(c => !c.locked) || {}).el || famVars(f).find(e => !isLocked(e.id)) || famVars(f)[0];
+  const c = mk('div', 'opt' + (cur ? ' on' : '') + (allLock ? ' locked' : '') + (f.sp ? '' : ' nosp'),
+    `<div class="otop"><b>${f.label}</b>${f.sp ? '' : '<span class="spng" title="ショートでは使えない">SP 外</span>'}<button class="q" type="button" aria-label="${f.label}をくわしく見る">?</button></div>
+     ${allLock ? `<p class="ecnd">${condText(lockOf(famVars(f)[0].id))}で使える</p>`
+      : ch.length ? `<div class="dsel">${ch.map(x => `<button type="button" data-id="${x.el.id}" class="${cur && cur.id === x.el.id ? 'on' : ''}${x.locked ? ' lk' : ''}" title="${x.locked ? condText(lockOf(x.el.id)) + 'で使える' : x.el.name}">${x.label}</button>`).join('')}</div>`
+      : `<p class="odesc">${f.desc}</p>`}
+     ${allLock ? '' : `<p class="ost">${stLine(cur || base)}</p>`}`);
+  const st = c.querySelector('.ost');
+  c.querySelectorAll('.dsel button').forEach(b => { b.onmouseenter = b.onfocus = () => { if (st) st.innerHTML = stLine(elById(b.dataset.id)); }; });
+  c.onmouseleave = () => { if (st) st.innerHTML = stLine(cur || base); };
+  c.querySelector('.q').onclick = ev => { ev.stopPropagation(); A.play('click'); EI.open(cur || base); };
+  c.querySelectorAll('.dsel button').forEach(b => b.onclick = ev => { ev.stopPropagation(); setPick(b.dataset.id); });
+  c.onclick = () => { if (allLock) { A.play('miss'); toast(`${f.label} は <b>${condText(lockOf(famVars(f)[0].id))}</b>`, 2400); return; } setPick(base.id); };
+  c.tabIndex = 0; c.setAttribute('role', 'button');
+  c.onkeydown = ev => { if (ev.target === c && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); c.onclick(); } };
   return c;
 }
-function buildCards() {
-  const wrap = $('#cards'); wrap.innerHTML = '';
-  let list = ELEMENTS.filter(e => filterT === 'all' || e.type === filterT);
-  const key = { bv: (a, b) => b.bv - a.bv, rate: (a, b) => b.rate - a.rate, st: (a, b) => a.stamina - b.stamina }[sortK];
-  if (key) list = [...list].sort(key);
-  if (sortK === 'std' && filterT === 'all') {
-    for (const t of Object.keys(TYPES)) {
-      const es = list.filter(e => e.type === t); if (!es.length) continue;
-      const g = mk('div', 'cgroup', `<h3>${glyph(t)}${tmeta(t).label}</h3>`), grid = mk('div', 'cgrid');
-      es.forEach(e => grid.append(cardEl(e))); g.append(grid); wrap.append(g);
+function renderPick() {
+  const box = $('#tp-list'); box.innerHTML = '';
+  const jd = spJudge(slots.filter(Boolean).map(elById));
+  SP_SLOTS.forEach(s => {
+    const t = s.type, i = typeAt(t), e = i >= 0 ? elById(slots[i]) : null, ng = e && !famById(e.id).sp, open = openType === t;
+    const row = mk('div', 'tp' + (e ? ' full' : '') + (ng ? ' bad' : '') + (open ? ' open' : ''));
+    row.style.setProperty('--c', tmeta(t).color);
+    const head = mk('button', 'tph', `<span class="tpn">${tmeta(t).label}</span>
+      ${e ? `<span class="tpe">${e.name.replace(/（.*$/, '')}${diffLabel(e) ? `<small>${diffLabel(e)}</small>` : ''}${ng ? '<span class="spng">SP 外</span>' : ''}</span>` : '<span class="tpe empty">＋ 選ぶ</span>'}
+      <i class="tpa">${open ? '閉じる' : e ? '変える' : ''}</i>`);
+    head.type = 'button';
+    head.onclick = () => { A.play('click'); openType = open ? null : t; renderPick(); };
+    row.append(head);
+    if (open) {
+      row.append(mk('p', 'tpr', `ショートでは ${s.rule}`));
+      const g = mk('div', 'opts');
+      FAMILIES.filter(f => f.type === t && f.sp).forEach(f => g.append(optCard(f)));
+      row.append(g);
     }
-  } else { const grid = mk('div', 'cgrid'); list.forEach(e => grid.append(cardEl(e))); wrap.append(grid); }
-  markUsed();
-}
-function markUsed() { $$('.ecard').forEach(c => c.classList.toggle('used', !allowDup && slots.includes(c.dataset.id))); }
-$('#sort').onchange = e => { sortK = e.target.value; A.play('click'); buildCards(); };
-
-function addEl(id) {
-  if (isLocked(id)) return;
-  if (!allowDup && slots.includes(id)) { return; }
-  const i = slots.indexOf(null); if (i < 0) { A.play('miss'); toast('7つそろっています。どれかを外してね', 1800); return; }
-  slots[i] = id; A.play('click'); renderSlots();
-}
-function renderSlots() {
-  const box = $('#slots'); box.innerHTML = '';
-  slots.forEach((id, i) => {
-    const e = id ? elById(id) : null;
-    const s = mk('div', 'slot' + (e ? ' full' : ''), e
-      ? `<span class="no">${i + 1}</span><span class="x">×</span>${glyph(e.type)}<span class="nm">${e.name}</span><span class="sb">${e.bv.toFixed(2)}</span>`
-      : `<span class="no">${i + 1}</span><span class="empty">空き</span>`);
-    s.tabIndex = 0; s.setAttribute('role', 'listitem'); s.setAttribute('aria-label', e ? `${i + 1}番 ${e.name}。Enterで外す` : `${i + 1}番 空き`);
-    const remove = () => { if (slots[i]) { slots[i] = null; A.play('move'); focusSlot = i; renderSlots(); } };
-    s.onclick = remove;
-    s.onkeydown = ev => {
-      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
-        ev.preventDefault(); const j = i + (ev.key === 'ArrowLeft' ? -1 : 1); if (j < 0 || j >= slots.length) return;
-        if (ev.shiftKey) { [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); }
-        focusSlot = j; renderSlots();
-      }
-    };
-    s.ondragover = ev => { ev.preventDefault(); s.classList.add('over'); };
-    s.ondragleave = () => s.classList.remove('over');
-    s.ondrop = ev => {
-      ev.preventDefault(); s.classList.remove('over');
-      const [kind, v] = (ev.dataTransfer.getData('text/plain') || '').split(':');
-      if (kind === 'card') { if (isLocked(v)) return; if (allowDup || !slots.includes(v) || slots[i] === v) { slots[i] = v; } else { const j = slots.indexOf(v); slots[j] = slots[i]; slots[i] = v; } }
-      else if (kind === 'slot') { const j = +v; [slots[i], slots[j]] = [slots[j], slots[i]]; }
-      A.play('move'); renderSlots();
-    };
-    if (e) { s.draggable = true; s.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'slot:' + i); }; }
-    box.append(s);
+    box.append(row);
   });
-  if (focusSlot >= 0 && current === 'builder') { box.children[focusSlot]?.focus({ preventScroll: true }); }
-  focusSlot = -1;
-  markUsed(); updateForecast();
-  save.lastProgram = slots.filter(Boolean); persist();
+  void jd;
+  const l = slots.filter(Boolean).map(elById), bv = l.reduce((a, e) => a + e.bv, 0), used = l.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
+  $('#b-est').innerHTML = `<span class="bsum">基礎点の合計 <b>${bv.toFixed(1)}</b></span><span class="bsum">使う体力 <b class="${used > 80 ? 'low' : ''}">${used}</b> / 100</span>
+    <i class="bbar zu"><i style="width:${Math.min(100, used)}%;background-size:${10000 / Math.max(used, 1)}% 100%"></i><u style="left:40%">40</u><u style="left:60%">60</u><u style="left:80%">80</u></i>
+    <small>${zoneHint(left, l.length)}</small>`;
 }
-function updateForecast() {
-  const els = slots.map(id => id && elById(id)).filter(Boolean);
-  const bv = els.reduce((a, e) => a + e.bv, 0), exp = els.reduce((a, e) => a + e.bv * e.rate, 0), used = els.reduce((a, e) => a + e.stamina, 0), left = 100 - used;
-  $('#fc-bv').textContent = fmt(bv); $('#fc-exp').textContent = fmt(exp); $('#fc-sta').textContent = Math.max(0, left);
-  const rk = $('#fc-risk'), lvl = left < 15 ? 'high' : left < 35 ? 'mid' : 'low';
-  rk.className = 'risk ' + lvl; rk.textContent = els.length ? { low: '安定', mid: '注意', high: '危険' }[lvl] : '--';
-  const bar = $('#fc-bar'); bar.innerHTML = ''; let run = 100;
-  els.forEach(e => { const before = run; run -= e.stamina; const l = run < 15 ? 'high' : run < 35 ? 'mid' : 'low'; const i = mk('i', l); i.style.width = Math.max(0, Math.min(e.stamina, before)) + '%'; i.title = e.name; bar.append(i); });
-  $('#need').textContent = Math.max(0, PROGRAM_SIZE - els.length);
-  $('#btn-perform').disabled = els.length < PROGRAM_SIZE;
+function renderOrder() {
+  const box = $('#od-list'); box.innerHTML = '';
+  slots.forEach((id, i) => {
+    const e = elById(id), ng = !famById(id).sp;
+    const r = mk('div', 'od' + (ng ? ' bad' : ''), `<span class="odn">${i + 1}</span><span class="odt">${tmeta(e.type).label}</span><span class="ode">${e.name.replace(/（.*$/, '')}${diffLabel(e) ? `<small>${diffLabel(e)}</small>` : ''}${ng ? '<span class="spng">SP 外</span>' : ''}</span>
+      <span class="odm"><button type="button" aria-label="前へ" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" aria-label="後ろへ" ${i === slots.length - 1 ? 'disabled' : ''}>↓</button></span>`);
+    r.style.setProperty('--c', tmeta(e.type).color);
+    const [up, dn] = r.querySelectorAll('.odm button');
+    up.onclick = () => moveSlot(i, i - 1); dn.onclick = () => moveSlot(i, i + 1);
+    box.append(r);
+  });
+  const ev = CR.evaluate(slots.map(elById));
+  $('#b-est').innerHTML = `技の点（技術点）の目安：だいたい <b>${Math.round(ev.exp)}</b> 点` + (ev.rawLeft < 15 ? '<small>後半は体力が足りなくなりそう。重い技を前に置こう</small>' : '<small>順番は自由。疲れる前に難しい技を置くのが定石</small>');
 }
-function autoFill() {
-  const pool0 = usableEls(); let best = null, bs = -1e9;
-  for (let t = 0; t < 400; t++) {
-    const pool = [...pool0].sort(() => Math.random() - 0.5);
-    const pick = allowDup || pool.length < PROGRAM_SIZE ? Array.from({ length: PROGRAM_SIZE }, () => pool[Math.floor(Math.random() * pool.length)]) : pool.slice(0, PROGRAM_SIZE);
-    const used = pick.reduce((a, e) => a + e.stamina, 0), types = new Set(pick.map(e => e.type)).size, exp = pick.reduce((a, e) => a + e.bv * e.rate, 0);
-    const sc = exp + types * 1.2 - Math.max(0, used - 78) * 1.5; if (sc > bs) { bs = sc; best = pick; }
-  }
-  best.sort((a, b) => a.stamina - b.stamina);
-  slots = best.map(e => e.id); A.play('move'); renderSlots();
+function moveSlot(i, j) { if (j < 0 || j >= slots.length) return; [slots[i], slots[j]] = [slots[j], slots[i]]; A.play('move'); renderBuilder(); }
+function renderBuilder() {
+  const n = slots.filter(Boolean).length, all = n >= PROGRAM_SIZE;
+  if (!all) bStep = 'pick';
+  const pick = bStep === 'pick';
+  $('#tp-list').hidden = !pick; $('#od-list').hidden = pick; $('#b-est').hidden = false; $('#btn-back-pick').hidden = pick;
+  $('#b-title').innerHTML = pick ? 'あなたのショート <small>7 種類から 1 つずつ選ぶ</small>' : '演技の順番 <small>↑↓ で入れ替え</small>';
+  $('#btn-auto-order').hidden = pick;
+  const nb = $('#btn-next');
+  if (pick) { nb.disabled = !all; nb.textContent = all ? '順番を決める →' : `あと ${PROGRAM_SIZE - n} 種類`; renderPick(); }
+  else { nb.disabled = false; nb.textContent = '演技スタート'; renderOrder(); }
+  save.lastProgram = slots.slice(); persist();
 }
-$('#btn-auto').onclick = autoFill;
-$('#btn-clear').onclick = () => { if (!slots.some(Boolean)) return; if (!confirm('えらんだ技をすべて外しますか？')) return; slots = Array(PROGRAM_SIZE).fill(null); A.play('click'); renderSlots(); };
-$('#btn-perform').onclick = () => { A.play('click'); program = slots.map(elById); startPerformance(); };
+// 古い呼び名（コーチからの呼び出し）
+const renderSlots = renderBuilder, buildCards = () => {};
+function addEl(id) { setPick(id); }
+// おすすめの順番: 失敗しやすい技（体力を使う技）を前に
+function autoOrder() {
+  slots = slots.slice().sort((a, b) => { const x = elById(a), y = elById(b); return (x.rate - y.rate) || (y.stamina - x.stamina); });
+  A.play('move'); renderBuilder();
+  CR.say('難しい技を前に寄せたで。体力があるうちに大きい技、最後は軽い技で締める並びや。', { voice: true });
+}
+function autoFill(quiet = false) {
+  const best = CR.build(ev => ev.exp - Math.max(0, 20 - ev.rawLeft) * 0.6);
+  slots = best.map(e => e.id); while (slots.length < PROGRAM_SIZE) slots.push(null);
+  openType = null; A.play('move'); renderBuilder();
+  if (!quiet) CR.say('おまかせで選んだで。7 種類を 1 つずつ、点が伸びるように選んである。よければ「順番を決める」へ。');
+}
+const goPerform = () => { program = slots.map(elById); startPerformance(); };
+$('#btn-next').onclick = () => {
+  A.play('click');
+  if (bStep === 'pick') { if (slots.every(Boolean)) { bStep = 'order'; openType = null; renderBuilder(); } return; }
+  // ショートの決まりに合わない構成なら、コーチが止める（「このまま滑る」を選んだ構成はそのまま）
+  if (ackKey === slots.join() || CR.beforeStart(goPerform)) goPerform();
+};
+$('#btn-back-pick').onclick = () => { A.play('click'); bStep = 'pick'; renderBuilder(); };
+$('#btn-auto-order').onclick = () => autoOrder();
 $('#btn-b-watch').onclick = () => { A.play('click'); startWatch(); };
-function openBuilder() { restoreSlots(); buildTabs(); buildCards(); renderSlots(); renderStats(); goto('builder'); }
+function openBuilder() { restoreSlots(); bStep = 'pick'; openType = SP_TYPES.find(t => typeAt(t) < 0) || null; renderBuilder(); renderStats(); renderNoteChip(); goto('builder'); setTimeout(() => CR.open(), 450); }
+
+/* ---- 作戦室のコーチ ---- */
+const stamFactor = D.staminaFactor;
+const CR = createCoachRoom({
+  $, size: PROGRAM_SIZE, els: () => ELEMENTS, slots: () => slots, elById, isLocked, stamFactor, spJudge,
+  ack: () => { ackKey = slots.join(); },
+  setSlots: ids => { slots = Array(PROGRAM_SIZE).fill(null); ids.slice(0, PROGRAM_SIZE).forEach((id, i) => { slots[i] = id || null; }); A.play('move'); renderSlots(); buildCards(); },
+  add: id => addEl(id),
+  speak: t => speak(t), talk: sec => S.call('coachTalk', sec), point: sec => S.call('coachPoint', sec),
+  askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null,
+  learn: id => notesBook().learn(id), hasNote: id => notesBook().has(id), noteFor, openNotes,
+  watchPoints: el => { try { return G.watchPoints?.(el) || []; } catch (e) { return []; } },
+});
+$('#rb-coach .rb-asks').onclick = e => { const b = e.target.closest('button'); if (!b) return; A.play('click'); ({ next: CR.next, rec: CR.rec, tips: CR.tips, check: CR.check, watch: CR.watch, notes: openNotes })[b.dataset.c]?.(); };
+$('#rb-ask').onsubmit = e => { e.preventDefault(); const q = $('#rb-q').value; $('#rb-q').value = ''; A.play('click'); CR.ask(q); };
+/* ---- パーソナルレッスン（画面・ボタンは ui/lesson.js が足す）---- */
+const LS = createLesson({ $, S, A, goto, els: ELEMENTS, families: D.FAMILIES, info: el => EI.open(el), notes: notesBook, speak: t => speak(t), askAI: (q, ctx) => AI?.askQuestion ? AI.askQuestion(q, ctx) : null });
+/* ---- 技のくわしい説明（ポップアップ）。左の窓にお手本のペアを映す ---- */
+const EI = createElInfo({
+  els: ELEMENTS, families: D.FAMILIES, noteFor, isLocked, lockText: id => condText(lockOf(id)), S, A,
+  learn: t => notesBook().learn(t),
+  // 作戦室から開いたときは、背後の 3D を練習リンクに切り替え、閉じたら作戦室に戻す
+  enter: () => {
+    if (current === 'builder') { S.setMode('lesson'); S.setPair('cpu'); S.setCamera('broadcast'); S.pause(false); }
+    S.call('lessonView', 'demo'); S.setCamera('broadcast');
+  },
+  leave: () => {
+    if (current === 'builder') { S.setPair('player'); S.setMode('room'); roomSync(); $('#rb-q')?.blur(); }
+    else if (current === 'lesson') S.call('lessonView', 'talk');
+  },
+  onAsk: el => { if (current === 'builder') CR.explain(el); else LS.startElement(el); },
+  onLesson: el => { LS.open(el); },
+});
+// 3D のホワイトボードとコーチの頭の位置に、HTML を合わせる
+let roomRaf = 0;
+// 吹き出しやボードの位置はコーチの頭に合わせるが、カメラの揺れで動かないよう、
+// 画面に入ってカメラが落ち着くまで（約 1.5 秒）と、ウィンドウの大きさが変わったときだけ合わせる
+function roomSync(dur = 1500) {
+  cancelAnimationFrame(roomRaf);
+  const el = $('#s-builder'), t0 = performance.now();
+  const tick = () => {
+    if (current !== 'builder') return;
+    const L = S.call('roomLayout');
+    if (L) {
+      el.style.setProperty('--bx', L.board.x + 'px'); el.style.setProperty('--by', L.board.y + 'px');
+      el.style.setProperty('--bw', L.board.w + 'px'); el.style.setProperty('--bh', L.board.h + 'px');
+      if (L.head) { el.style.setProperty('--hx', Math.round(L.head.x) + 'px'); el.style.setProperty('--hy', Math.round(L.head.y) + 'px'); }
+    }
+    if (performance.now() - t0 < dur) roomRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+addEventListener('resize', () => { if (current === 'builder') roomSync(400); });
 
 /* ============================ 実況・解説の共通部品 ============================ */
 const WP_FALLBACK = {
@@ -436,8 +503,9 @@ const WP_FALLBACK = {
   step: ['足さばきの細かさ', '2人の動きのそろい', '氷に残るスピード'],
 };
 const shortSent = (t, n = 40) => { t = String(t || '').split(/(?<=[。！？!?])/)[0].trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-const chipTxt = t => { t = String(t || '').replace(/[（(][^）)]*[）)]/g, '').trim(); return t.length > 20 ? t.slice(0, 19) + '…' : t; };
 const wpFor = el => { try { const r = G.watchPoints?.(el); if (Array.isArray(r) && r.length) return r; } catch (e) {} return WP_FALLBACK[el.type] || ['着氷の安定', '2人のそろい']; };
+// 見どころの言葉は作戦室・演技中・見直しで同じにする（観戦ノートの see を使う）
+const seeFor = el => noteFor(el.type)?.see || wpFor(el)[0];
 const explainRowFor = (row, el, r) => {
   try { const t = G.explainRow?.(row, el, r); if (t) return t; } catch (e) {}
   const goe = row.goe;
@@ -462,14 +530,14 @@ function liveText(el, r, ctx) {
   try { const t = G.liveCall?.(el, r, ctx); if (t) return shortSent(t, 34); } catch (e) {}
   return r.fall ? `${el.name}、転倒！ここは痛い減点です。` : r.goe >= 2 ? `${el.name}、見事に決めました！出来栄えも素晴らしい！` : r.success ? `${el.name}、着氷！` : `${el.name}、なんとかこらえました…`;
 }
-let voiceOn = !!save.voice;
+let voiceOn = !save.voiceOff;   // 声は最初からオン（自分で切ったときだけオフ。古い save.voice は見ない）
 const voiceBtn = $('#btn-voice');
 const renderVoice = () => { voiceBtn.textContent = '声 ' + (voiceOn ? 'ON' : 'OFF'); voiceBtn.classList.toggle('on', voiceOn); };
 renderVoice();
-voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voice = voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
+voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voiceOff = !voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
 function speak(t) {
-  if (!voiceOn || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.08; u.pitch = 1.05; const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  if (!voiceOn || !('speechSynthesis' in window) || navigator.webdriver) return;   // 自動テストでは読み上げない（OS の音声は Chrome の消音が効かない）
+  try { speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.08; u.pitch = 1.05; const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
 }
 const capTok = {};
 async function caption(id, text, sp = false) {
@@ -516,8 +584,8 @@ async function startWatch() {
     $('#w-type').textContent = `ELEMENT ${i + 1} / ${tmeta(el.type).label}`; $('#w-name').textContent = el.name; $('#w-desc').innerHTML = chipsFor(el, false);
     $('#w-banner').classList.add('on');
     // 先に「見るところ」を 1 つだけ教える（予想は演技を見たあと）
-    const wp0 = wpFor(el)[0];
-    caption('cap-w', 'ここを見よう：' + wp0, true);
+    const wp0 = seeFor(el);
+    caption('cap-w', 'ここを見よう：' + wp0, true); notesBook().learn(el.type);
     await S.glide(1.2); if (id !== runId) return;
     // 演技
     A.play(TYPE_SOUND[el.type] || 'jump');
@@ -538,7 +606,7 @@ async function startWatch() {
       : ['転んだ・着氷が乱れた', '大きな乱れはない', '流れ・高さ・そろい'];
     $('#pq-t').textContent = pointsMode ? `基礎点は ${fmt(el.bv)} 点。今のは何点くらい？` : `今の${el.name}、どう見えた？`;
     $('#pq-s').textContent = pointsMode ? 'よければ足され、ミスなら引かれる' : '見たままで OK';
-    $('#p-hint').textContent = 'ここを見た？ ' + wp0;
+    $('#p-hint').textContent = 'ここを見た？ ' + wp0; notesBook().learn(el.type);
     const choice = await new Promise(resv => {
       const box = $('#pbtns'); box.innerHTML = '';
       labels.forEach((l, k) => { const b = mk('button', 'pb', `<b>${l}</b><small>${subs[k]}</small>`); b.onclick = () => { A.play('click'); resv(k); }; box.append(b); });
@@ -548,7 +616,7 @@ async function startWatch() {
     $('#predict').hidden = true;
     const ok = choice === looked; picks.push({ el, r, choice, ok }); if (ok) { watchHits++; $('#w-hit').textContent = watchHits; }
     const why = r.fall ? '転倒は大きく減点（出来栄え −5 と減点 −1）'
-      : goe >= 2 ? '加点：' + wp0
+      : goe >= 2 ? `加点：「${wp0}」を審判が評価`
       : goe < 0 ? '減点：着氷や姿勢が乱れた'
       : '大きな乱れなし → ほぼ基礎点どおり';
     const pr = mk('div', 'pr ' + (ok ? 'ok' : 'ng'), `<b>${ok ? '正解！' : '審判はこう見た'}</b><span>${fmt(r.total)} 点（出来栄え ${goe > 0 ? '+' : ''}${Math.round(goe)}）</span><small>${why}</small>`);
@@ -588,9 +656,10 @@ const gnow = () => rnow() - pausedTotal - (paused ? rnow() - pauseStart : 0);
 const waitResume = async () => { while (paused) await sleep(60); };
 const TYPE_SOUND = { jump: 'jump', throw: 'jump', twist: 'jump', lift: 'jump', spin: 'spin', deathspiral: 'spin', step: 'move' };
 
+addEventListener('keydown', e => { if (e.shiftKey && (e.key === 'S' || e.key === 's') && current === 'perform') { e.preventDefault(); skipToBow(); } });
 function onTap() { if (current !== 'perform' || paused) return; tapHandler?.(gnow()); }
 $('#s-perform').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; onTap(); });
-const BACK = { lab: () => goto(labFrom), kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('camera'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
+const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('camera'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
 addEventListener('keydown', e => {
   if (e.target.matches?.('input,select,textarea')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (current === 'perform') {
@@ -633,7 +702,7 @@ function countUp(el, from, to, ms, f = fmt, done) {
   const step = t => { const p = clamp((t - t0) / ms, 0, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = f(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); else done?.(); };
   requestAnimationFrame(step);
 }
-function setStamina(v) { v = clamp(Math.round(v), 0, 100); const f = $('#sta-fill'); f.style.width = v + '%'; f.classList.toggle('low', v < 30); $('#sta-num').textContent = v; }
+function setStamina(v) { v = clamp(Math.round(v), 0, 100); const f = $('#sta-fill'); f.style.width = v + '%'; f.style.backgroundSize = `${10000 / Math.max(v, 1)}% 100%`; f.classList.toggle('low', v < 20); $('#sta-num').textContent = v; }
 function setCombo(n) { const c = $('#combo'); $('#combo-n').textContent = n; c.classList.remove('on'); if (n >= 2) { void c.offsetWidth; c.classList.add('on'); } }
 
 let lastLog = null, lastRec = [], lastScores = null, progressed = true;
@@ -655,9 +724,10 @@ async function startPerformance() {
   }
   big.textContent = 'GO!'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go');
   A.startBGM(); A.startGlide();
+  const spj = D.spJudge(program);   // ショートの決まりに合わない要素は点にならない（Rule 620-1）
   for (let i = 0; i < program.length; i++) {
     if (id !== runId) return;
-    const el = program[i];
+    const el = program[i], counts = spj.items[i]?.status === 'ok';
     $('#hud-prog').textContent = `${i + 1} / ${program.length}`;
     showBanner(el, 'NEXT'); caption('cap-p', i === 0 ? `スタート！ ${el.name}` : `次は ${el.name}`);
     await beatPhase(log, id);
@@ -668,7 +738,7 @@ async function startPerformance() {
     const result = G.resolveElement(el, { grade, stamina });
     const seed = (Math.random() * 1e9) | 0;
     stamina = clamp(result.staminaAfter ?? (stamina - el.stamina), 0, 100);
-    log.elements.push({ el, result }); rec.push({ type: el.type, el, result, seed, grade });
+    log.elements.push({ el, result }); rec.push({ type: el.type, el, result, seed, grade }); notesBook().learn(el.type);
     if (result.fall) log.stops++;
     A.play(TYPE_SOUND[el.type] || 'jump'); setStamina(stamina);
     caption('cap-p', el.name + '！');
@@ -680,8 +750,9 @@ async function startPerformance() {
     await (anim || sleep(2300)); if (id !== runId) return; land();
     const [qx, qy] = centerOf($('#qte'));
     pop(result.fall ? 'FALL...' : result.success ? (result.goe >= 3 ? 'EXCELLENT!' : 'CLEAN!') : 'ミス', result.fall ? 'miss big' : 'perfect', qx, qy - 90);
-    flyScore(result.total, qx, qy);
-    const prevTes = tes; tes += result.total; setTimeout(() => countUp($('#tes'), prevTes, tes, 600), 650);
+    const got = counts ? result.total : 0;
+    flyScore(got, qx, qy); if (!counts) setTimeout(() => { if (id === runId) caption('cap-p', `${el.name}は点にならない。${spj.items[i].reason}`); }, 1200);
+    const prevTes = tes; tes += got; setTimeout(() => countUp($('#tes'), prevTes, tes, 600), 650);
     combo = (result.success && !result.fall) ? combo + 1 : 0; setCombo(combo);
     $('#qte').classList.remove('on'); $('#banner').classList.remove('on');
     await sleep(1900); await waitResume();
@@ -689,10 +760,47 @@ async function startPerformance() {
   if (id !== runId) return;
   await sleep(300);
   A.stopBGM(); A.stopGlide(); hideCap('cap-p'); forceResume();
+  await bowScene(id); if (id !== runId) { fadeTo(0, 300); return; }
   lastLog = log; lastRec = rec; progressed = false; lastScores = G.computeScores(log);
-  enterReplay();
+  enterReplay(); fadeTo(0, 800);
 }
 
+// 演技のあと: 審判と客席にお辞儀。客席からぬいぐるみや花束が投げ込まれる（タップで飛ばせる）
+async function bowScene(id) {
+  if (!S.has('bow')) return;
+  A.play('applause_long'); S.call('crowd', 1);
+  caption('cap-p', '演技終了！ 審判と客席にお辞儀');
+  let skip; const skipped = new Promise(r => { skip = r; });
+  tapHandler = () => skip();
+  const ts = [
+    setTimeout(() => { if (id === runId) caption('cap-p', '客席からぬいぐるみや花束が投げ込まれる。本物の試合でも、演技のあとによく見られる光景'); }, 2600),
+    setTimeout(() => { if (id === runId) caption('cap-p', '拍手が鳴りやまない。二人は四方の客席に手を振って応える'); }, 8500),
+    setTimeout(() => { if (id === runId) hideCap('cap-p'); }, 13500),
+  ];
+  await Promise.race([withTimeout(S.call('bow'), 20000), skipped]);
+  ts.forEach(clearTimeout); tapHandler = null;
+  await fadeTo(1, 1100); hideCap('cap-p');
+}
+// 画面全体を黒に（1）/ 黒から戻す（0）
+function fadeTo(v, ms) {
+  let f = $('#fade');
+  if (!f) { f = mk('div', ''); f.id = 'fade'; f.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9000'; document.body.append(f); }
+  f.style.transition = `opacity ${ms}ms ease`; void f.offsetWidth; f.style.opacity = v;
+  return sleep(ms);
+}
+// 試すとき用: 滑るパートを飛ばして、お辞儀の場面へ（演技中に Shift+S、または URL の #bow）
+async function skipToBow(fresh = false) {
+  if (!fresh && current !== 'perform') return;
+  const id = ++runId; tapHandler = null;
+  ['#banner', '#qte', '#lane'].forEach(s => $(s).classList.remove('on'));
+  A.stopBGM(); A.stopGlide(); hideCap('cap-p'); forceResume();
+  if (!fresh) { fakeRun(true); S.reset(); }
+  const tes = lastLog.elements.reduce((a, x) => a + (x.result.total || 0), 0);
+  $('#hud-prog').textContent = `${program.length} / ${program.length}`; $('#tes').textContent = fmt(tes); setStamina(lastLog.elements.at(-1)?.result.staminaAfter ?? 100);
+  await S.glide(1.5); if (id !== runId) return;
+  await bowScene(id); if (id !== runId) { fadeTo(0, 300); return; }
+  enterReplay(); fadeTo(0, 800);
+}
 function showBanner(el, tag) {
   const b = $('#banner'); b.classList.remove('on');
   $('#bn-type').textContent = `${tag}  /  ${tmeta(el.type).label}`; $('#bn-name').textContent = el.name;
@@ -769,8 +877,8 @@ function qtePhase(el, stamina, id) {
 
 /* ============================ 見直す（リプレイ + AI ジャッジ席 + 質問タイム） ============================ */
 const rp = { mode: 'mine', idx: 0, paused: false, speed: 1, cam: 'broadcast', token: 0, playing: false, ended: false, tab: 'judge', eye: false, jtok: 0, cache: {}, gstats: { n: 0, hits: 0, points: 0 }, guessWait: null, landedIdx: -1 };
-function rchipTxt(row, res) { return res.fall ? '転倒' : row.goe >= 3 ? '着氷◎' : row.goe >= 1 ? '着氷○' : row.goe === 0 ? '標準' : '乱れ △'; }
-function rchipCls(row, res) { return res.fall ? 'bad' : row.goe >= 1 ? 'good' : row.goe === 0 ? '' : 'warn'; }
+function rchipTxt(row, res) { if (row.sp === 'nv') return '点にならない *'; if (row.sp === 'extra') return '採点されない'; return res.fall ? '転倒' : row.goe >= 3 ? '着氷◎' : row.goe >= 1 ? '着氷○' : row.goe === 0 ? '標準' : '乱れ △'; }
+function rchipCls(row, res) { if (row.sp && row.sp !== 'ok') return 'bad'; return res.fall ? 'bad' : row.goe >= 1 ? 'good' : row.goe === 0 ? '' : 'warn'; }
 const shortName = n => n.length > 8 ? n.slice(0, 7) + '…' : n;
 const rowOf = k => lastScores.rows[k] || { bv: lastRec[k].el.bv, goe: lastRec[k].result.goe, total: lastRec[k].result.total, fall: lastRec[k].result.fall };
 
@@ -787,7 +895,7 @@ function enterReplay(opt = {}) {
   const ch = $('#chips'); ch.innerHTML = '';
   lastRec.forEach((r, i) => { const b = mk('button', 'chip' + (r.result.fall ? ' fall' : ''), `<i>${i + 1}</i><span>${shortName(r.el.name)}</span>`); b.onclick = () => { A.play('click'); rpFrom(i); }; ch.append(b); });
   const log = $('#chat-log'); log.innerHTML = '';
-  addMsg('ai', AI?.runtime?.local ? '気になる技があれば聞いてね（学習した AI がこの PC で答えます。10 秒ほどかかります）' : '気になる技があれば聞いてね');
+  addMsg('ai', AI?.runtime?.local ? '気になる技があれば聞いてね（少し時間がかかります）' : '気になる技があれば聞いてね');
   renderGStat();
   if (opt.still != null) { const r = lastRec[opt.still]; rp.token++; rp.playing = false; rpSetCur(opt.still); renderPane(opt.tab || 'judge', opt.still, { instant: true, startAfter: !!opt.startAfter }); S.playElement(r.type, { success: r.result.success, fall: r.result.fall, seed: r.seed }, 0); return; }
   rpFrom(0);
@@ -798,9 +906,11 @@ function rpSetCur(k) {
   $$('#chips .chip')[k]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const r = lastRec[k], row = rowOf(k);
   const bad = r.result.fall || !r.result.success, full = explainRowFor(row, r.el, r.result);
+  if (row.sp && row.sp !== 'ok') notesBook().learn('sp');
   $('#rp-watch').innerHTML = `<h3>${k + 1}. ${r.el.name}<b class="pt ${row.total < r.el.bv * .85 ? 'neg' : ''}">${fmt(row.total)}</b></h3>
-    <div class="wchips">${wpFor(r.el).slice(0, 2).map(t => `<span class="wchip">${chipTxt(t)}</span>`).join('')}</div>
+    <div class="wchips"><span class="wchip">見どころ：${seeFor(r.el)}</span></div>
     <p class="one"><span class="rchip ${rchipCls(row, r.result)}">${rchipTxt(row, r.result)}</span> 基礎点 ${fmt(row.bv)} → <b>${fmt(row.total)}</b></p>
+    ${row.sp && row.sp !== 'ok' ? `<p class="spwhy">${row.spReason}。<small>観戦ノート「ショートの 7 要素」</small></p>` : ''}
     ${coachHtml(r)}
     <div class="rrow"><details><summary>くわしく</summary><p>${full}</p></details><button class="btn small ideal${bad ? ' pulse' : ''}" id="rp-ideal">成功例を見る</button></div>`;
   $('#measure').hidden = true; rp.jtok++;
@@ -816,7 +926,7 @@ function coachHtml(r) {
   const live = !!AI?.runtime?.local;
   if (live) coachLiveFor(r);
   if (!t && !live) return '';
-  return `<p class="coach"><span class="cwho">コーチ（学習した AI${live ? '・考え中…' : ''}）</span><span class="ct">${escH(t || '')}</span></p>`;
+  return `<p class="coach"><span class="cwho">コーチ${live ? '（考え中…）' : ''}</span><span class="ct">${escH(t || '')}</span></p>`;
 }
 const escH = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const coachCache = new Map();
@@ -827,7 +937,7 @@ async function coachLiveFor(r) {
   const t = await p;
   if (lastRec[rp.idx] !== r || current !== 'replay') return;
   const box = $('#rp-watch .coach'); if (!box) return;
-  box.querySelector('.cwho').textContent = t ? 'コーチ（学習した AI・その場で生成）' : 'コーチ（学習した AI）';
+  box.querySelector('.cwho').textContent = 'コーチ';
   if (t) box.querySelector('.ct').textContent = t;
   else if (!box.querySelector('.ct').textContent) box.remove();
 }
@@ -845,10 +955,11 @@ async function renderPane(tab, k, o = {}) {
   const c = dataFor(k), tk = ++rp.jtok, alive = () => tk === rp.jtok && rp.idx === k && current === 'replay';
   const snd = n => A.play(n);
   if (tab === 'judge') {
+    const row = rowOf(k);
+    if (row.sp && row.sp !== 'ok') { $('#jevi').innerHTML = ''; $('#jbox').innerHTML = `<p class="spwhy">この技は点にならないので、出来栄えの点もありません。<br>${row.spReason}。<small>観戦ノート「ショートの 7 要素」</small></p>`; return; }
     const d = await c.judge; if (!alive()) return;
     $('#jevi').innerHTML = '';
     await LU.showJudge($('#jbox'), d, { instant: !!(o.instant || dbg.instant), snd, token: alive }); if (!alive()) return;
-    const near = await LD.nearestEl(r.el, r.result, 3); if (alive()) { $('#jevi').innerHTML = ''; $('#jevi').append(LU.evidence(near, { open: !!dbg.instant })); }
   } else if (tab === 'cmp') {
     const d = await c.cmp; if (!alive()) return;
     LU.showCompare($('#cbox'), d, { snd, startAfter: !!o.startAfter });
@@ -859,7 +970,7 @@ async function renderPane(tab, k, o = {}) {
     const truth = rowOf(k).goe, still = !!(o.instant || dbg.instant);
     await new Promise(resv => {
       rp.guessWait = resv; $('#g-next').hidden = true;
-      const g = LU.showGuess($('#gbox'), { el: r.el, aiGoe: j.goe, truth, sample: j.sample, scoreFn: LD.scoreGuess, snd, instant: still, hint: wpFor(r.el)[0],
+      const g = LU.showGuess($('#gbox'), { el: r.el, aiGoe: j.goe, truth, sample: j.sample, scoreFn: LD.scoreGuess, snd, instant: still, hint: seeFor(r.el),
         onDone: (x) => { rp.gstats.n++; rp.gstats.points += x.points; if (x.hit) rp.gstats.hits++; renderGStat(); const nx = $('#g-next'); nx.hidden = false; nx.textContent = k + 1 < lastRec.length ? 'つぎの技へ' : 'おわる'; if (!o.wait) resv(); } });
       if (still) { const gv = Math.max(-5, Math.min(5, truth - (truth > -5 ? 1 : 0))); g.setGuess(gv); g.reveal(gv); resv(); }
     });
@@ -958,16 +1069,15 @@ async function ask(q) {
   addMsg('me', q); $('#chat-input').value = ''; A.play('click');
   const m = addMsg('ai', ''); m.classList.add('typing'); m.textContent = '…';
   const ctx = chatContext(); let ans = null, cites = [], sample = false;
-  const live = !!AI?.runtime?.local; if (live) m.textContent = '学習した AI が考え中…';
+  const live = !!AI?.runtime?.local; if (live) m.textContent = '考え中…';
   try { if (AI?.askQuestion) ans = await withTimeoutNull(AI.askQuestion(q, ctx), live ? 60000 : 12000); } catch (e) { console.warn('ask', e); }
   if (!ans || typeof ans !== 'string') ans = askFallback(q, ctx);
   try { const c = await withTimeoutNull(LD.cite(q, { answer: ans, el: ctx.el }, AI), 4000); if (c?.text) { ans = c.text; cites = c.cites; } } catch (e) { console.warn('cite', e); }
   ans = String(ans).replace(/\s*\[K\d+\]/g, '');
   if (!cites.length && dbg.instant) { cites = LD.sampleCites(); sample = true; }
-  m.classList.remove('typing'); await typeInto(m, ans);
+  m.classList.remove('typing'); S.call('coachTalk', Math.min(6, 1.2 + ans.length * 0.05)); await typeInto(m, ans);
   if (cites.length) m.append(LU.citeChips(cites));
   if (sample) m.insertAdjacentHTML('beforeend', ' <span class="sample-tag">見本（実測前）</span>');
-  try { const near = await LD.nearest(ans, 3); m.append(LU.evidence(near)); $('#chat-log').scrollTop = 1e6; } catch (e) {}
   asking = false;
 }
 const withTimeoutNull = (p, ms) => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(null), ms))]);
@@ -991,8 +1101,6 @@ function adviceFor(sc, log) {
   const out = [], errs = log.beatErrorsMs || [], mean = errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : 0;
   if (mean > 150) out.push({ title: '表現：拍に合わせる', text: `拍のずれが平均 ${Math.round(mean)}ms でした。音楽の拍に合わせて動くと表現が上がります。` });
   if (log.stops > 0) out.push({ title: '技術：転倒を減らす', text: `転倒が ${log.stops} 回ありました。スタミナを残し、難しい技は連続させない構成にすると安定します。` });
-  const types = new Set(log.elements.map(x => x.el.type)).size;
-  if (types < 5) out.push({ title: '構成：種類を増やす', text: `使った技の種類は ${types} 種類でした。ジャンプ・スロー・ツイスト・リフト・スピンなどをバランスよく入れると構成点が上がります。` });
   if (!out.length) out.push({ title: 'いい調子です', text: '次は基礎点の高い技に挑戦して、出来栄えの加点も狙ってみよう。' });
   return out.slice(0, 3);
 }
@@ -1005,7 +1113,7 @@ async function showResult() {
   const alive = () => token === resultToken && (current === 'kc' || current === 'result');
 
   // ---- キス＆クライ：数字が回って止まる ----
-  goto('kc'); S.call('kissAndCry', finalFace, true); S.call('crowd', 1);
+  goto('kc'); S.call('kissAndCry', finalFace, true); S.call('crowd', 1); S.call('coachTalk', 3.5);
   ['#kc-tes', '#kc-pcs', '#kc-ded'].forEach(q => { $(q).textContent = '--'; $(q).classList.remove('rolling'); });
   $('#kc-total').textContent = '0.00'; $('#kc-total').parentElement.classList.remove('fin'); $('#kc-next').hidden = true;
   $('#btn-skip').hidden = false; $('#btn-skip').onclick = () => { rskip = true; };
@@ -1056,8 +1164,15 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
     const main = mk('tr', 'rw main' + (r.fall ? ' fall' : ''), `<td>${i + 1}</td><td>${r.name}</td><td><b>${fmt(r.total)}</b></td><td><span class="rchip ${rchipCls(r, res)}">${rchipTxt(r, res)}</span></td>`);
     const exr = mk('tr', 'rw ex', `<td></td><td colspan="3">${el ? explainRowFor(r, el, res) : ''}</td>`);
     main.onclick = () => { exr.classList.toggle('open'); A.playL('click', 80); };
+    if (r.sp && r.sp !== 'ok') { main.classList.add('nv'); exr.classList.add('open'); }
     tb.append(main, exr);
   });
+  // 入っていない種類（ショートの 7 要素）は 0 点
+  if (sc.missing?.length) {
+    tb.append(mk('tr', 'rw main nv', `<td>－</td><td>${sc.missing.map(t => tmeta(t).label).join('・')}がない</td><td><b>0.00</b></td><td><span class="rchip bad">入っていない</span></td>`),
+      mk('tr', 'rw ex open', `<td></td><td colspan="3">ショートは 7 種類を 1 つずつ入れる決まり。入っていない種類の分は点がありません（観戦ノート「ショートの 7 要素」）。</td>`));
+  }
+  if (sc.missing?.length || sc.rows.some(r => r.sp && r.sp !== 'ok')) notesBook().learn('sp');
   const tesEl = $('#r-tes'); $('b', tesEl).textContent = fmt(sc.tes);
   const pcsBox = $('#r-pcs'); pcsBox.innerHTML = '';
   const vals = { ss: finalPcs.ss, co: finalPcs.co, pr: finalPcs.pr };
@@ -1091,7 +1206,10 @@ async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, fac
   comm.classList.add('done'); renderComm();
   const sc2 = { ...sc, pcs: finalPcs, total: finalTotal };
   $('#adv-list').innerHTML = adviceFor(sc2, log).map(a => `<div class="advc">${a.title ? `<b>${a.title}</b>` : ''}<p>${shortSent(a.text, 38)}</p>${a.gain ? `<span class="gain">構成点 ${a.gain}</span>` : ''}</div>`).join('');
-  $('#how-list').innerHTML = HOW.map(h => { const title = typeof h === 'string' ? h.split('：')[0] : (h.title || ''); const body = typeof h === 'string' ? h.split('：').slice(1).join('：') : (h.body || h.text || ''); return `<li><details><summary>${title}</summary><p>${body}</p></details></li>`; }).join('');
+  if ((log.elements || []).some(x => x.result?.fall)) notesBook().learn('fall');
+  $('#how').querySelector('h3').innerHTML = `観戦ノート <small>テレビで試合を見るときのチェックリスト（${notesBook().count()} / ${notesBook().total}）</small>`;
+  $('#how-list').innerHTML = notesBook().html();
+  if (0) $('#how-list').innerHTML = HOW.map(h => { const title = typeof h === 'string' ? h.split('：')[0] : (h.title || ''); const body = typeof h === 'string' ? h.split('：').slice(1).join('：') : (h.body || h.text || ''); return `<li><details><summary>${title}</summary><p>${body}</p></details></li>`; }).join('');
   const t = rp.gstats.n ? LD.titleFor(rp.gstats) : '';
   if (t) $('#title-card').innerHTML = `<small>あなたの称号（ジャッジ予想 ${rp.gstats.hits} / ${rp.gstats.n} 当たり）</small><h3>${t}</h3>`;
   for (const s of ['#adv', '#how', ...(t ? ['#title-card'] : []), '#res-btns']) { $(s).hidden = false; void $(s).offsetWidth; $(s).classList.add('show'); await pace(200); }
@@ -1103,33 +1221,34 @@ $('#btn-home').onclick = () => { A.play('click'); goto('title'); };
 
 /* ============================ 起動 ============================ */
 S.setMode('title'); renderStats();
-window.__game = { goto };
+window.__game = { goto }; window.__scene = sceneApi;   // 試すとき用
 (function tagLoop() {
   requestAnimationFrame(tagLoop);
   const tg = $('#tag'); let p = null;
   if (['perform', 'replay', 'reveal'].includes(current) && S.has('getPlayerScreenPos')) { try { p = sceneApi.getPlayerScreenPos(); } catch (e) { p = null; } }
   if (p && p.visible && isFinite(p.x) && isFinite(p.y)) { tg.hidden = false; tg.style.transform = `translate(${p.x}px,${p.y - 6}px) translate(-50%,-100%)`; } else tg.hidden = true;
 })();
-function fakeRun() {
-  restoreSlots(); if (slots.filter(Boolean).length < PROGRAM_SIZE) autoFill();
-  program = slots.map(elById); const log = { elements: [], beatErrorsMs: [60, 90, 200, 40, 310, 20], stops: 0 }; lastRec = []; let st = 100;
+function fakeRun(keep = false) {
+  if (!keep || !program.length) { restoreSlots(); if (slots.filter(Boolean).length < PROGRAM_SIZE) autoFill(true); program = slots.map(elById); } const log = { elements: [], beatErrorsMs: [60, 90, 200, 40, 310, 20], stops: 0 }; lastRec = []; let st = 100;
   program.forEach((el, i) => { const result = G.resolveElement(el, { grade: ['perfect', 'good', 'great'][i % 3], stamina: st }); st = result.staminaAfter ?? st - el.stamina; log.elements.push({ el, result }); if (result.fall) log.stops++; lastRec.push({ type: el.type, el, result, seed: 7 + i }); });
   lastLog = log; lastScores = G.computeScores(log); progressed = false;
 }
 {
   const h = location.hash.slice(1);
-  if (h) { finalFace = drawDefaultFace(); S.setFace(finalFace); drawFaces(); }
+  if (h) drawFaces();
   const D0 = () => { dbg.instant = true; };
   if (h === 'role') goto('role');
-  else if (h === 'lab') openLab();
   else if (h === 'builder') openBuilder();
   else if (h === 'watch') startWatch();
-  else if (h === 'perform') { restoreSlots(); autoFill(); program = slots.map(elById); startPerformance(); }
+  else if (h === 'perform') { restoreSlots(); autoFill(true); program = slots.map(elById); startPerformance(); }
   else if (h === 'replay') { fakeRun(); enterReplay(); }
+  else if (h === 'bow') { fakeRun(); goto('perform'); S.setPair('player'); S.setCamera('broadcast'); S.reset(); skipToBow(true); }
   else if (h === 'judge') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'cmp') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'cmp', startAfter: true }); }
   else if (h === 'guess') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'guess' }); }
   else if (h === 'ask') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'ask' }); setTimeout(() => ask('なぜこの点？'), 300); }
+  else if (h === 'badresult') { D0(); save.lastProgram = ['3T', '3T+2T', '5ALi3', '2Tw3', '3STh', 'FiDs3', 'StSq3']; fakeRun(); lastScores = G.computeScores(lastLog); progressed = true; (async () => { const sc = lastScores; const t = ++resultToken; await fillSheet(t, sc, lastLog, sc.pcs, sc.total, null, sc.pcs.sum, sc.pcs.factor, sc.pcs.total, dedVal(sc.deductions)); })(); }
+  else if (h === 'badreplay') { D0(); save.lastProgram = ['3T', '3T+2T', '5ALi3', '2Tw3', '3STh', 'FiDs3', 'StSq3']; fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'kc') { D0(); fakeRun(); showResult(); }
   else if (h === 'kcroll') { fakeRun(); showResult(); }
   else if (h === 'result') { D0(); fakeRun(); lastScores = G.computeScores(lastLog); progressed = true; (async () => { const sc = lastScores; const t = ++resultToken; await fillSheet(t, sc, lastLog, sc.pcs, sc.total, null, sc.pcs.sum, sc.pcs.factor, sc.pcs.total, dedVal(sc.deductions)); })(); }

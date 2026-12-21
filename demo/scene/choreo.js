@@ -28,9 +28,9 @@ const armsBoth = (abd, flex, el) => arms(abd, flex, el, abd, flex, el);
 
 // ---------------- ストローク（滑走） ----------------
 const SC = {
-  flex: [14, 14, 13, 11, 9, 5, -8, -15, -11, 4],
+  flex: [20, 21, 20, 17, 13, 6, -8, -16, -11, 8],
   abd: [1, 0, 1, 2, 5, 14, 28, 33, 20, 7],
-  knee: [30, 33, 34, 33, 29, 22, 9, 4, 16, 30],
+  knee: [40, 44, 45, 43, 37, 26, 10, 4, 18, 36],
   ankle: [0, 0, 0, 0, 2, 8, 22, 32, 22, 8],
   level: [1, 1, 1, 1, 1, 0.85, 0.3, 0, 0.2, 0.7],
 };
@@ -49,7 +49,7 @@ export function strokePose(phase, o = {}) {
   const c = Math.cos(Math.PI * 2 * (phase - 0.15)), sn = Math.sin(Math.PI * 2 * (phase - 0.15));
   set('pelvisX', 0.032 * c * amp); set('pelvisRoll', -2.5 * c); set('spineRoll', 2.5 * c);
   set('spineYaw', 6 * sn * amp); set('pelvisYaw', -3 * sn * amp);
-  set('spinePitch', man ? 6 : 9); set('headPitch', -2); set('headYaw', -3 * sn);
+  set('spinePitch', man ? 11 : 13); set('headPitch', -7); set('headYaw', -3 * sn);
   const asn = Math.sin(Math.PI * 2 * phase);
   set('lShFlex', 10 + 13 * asn * amp); set('rShFlex', 10 - 13 * asn * amp);
   set('lShAbd', 30 + 5 * c); set('rShAbd', 30 - 5 * c);
@@ -59,9 +59,39 @@ export function strokePose(phase, o = {}) {
   return a;
 }
 
+// ---------------- クロスオーバー（左回りのカーブ） ----------------
+// 外側の右足で外へ押し、右足を左足の前へ交差させて内側に置く。左足は体の下をくぐるように外へ押す（クロスアンダー）
+const XC = {
+  r: { abd: [-12, -10, -8, -6, -4, 4, 14, 22, 10, -14], flex: [14, 14, 13, 12, 11, 8, -4, -10, 18, 26], knee: [34, 34, 33, 32, 30, 24, 14, 8, 30, 46], ankle: [0, 0, 0, 0, 2, 6, 18, 26, 14, 6], level: [1, 1, 1, 1, 1, 0.85, 0.5, 0.25, 0, 0.2] },
+  l: { abd: [-4, -12, -20, -24, -10, 6, 8, 8, 7, 4], flex: [10, 4, -4, -10, 8, 14, 14, 14, 13, 12], knee: [30, 22, 12, 6, 26, 34, 34, 33, 32, 31], ankle: [4, 12, 22, 28, 12, 2, 0, 0, 0, 0], level: [1, 0.75, 0.45, 0.2, 0, 0.8, 1, 1, 1, 1] },
+};
+const _cp = new Float32Array(NK);
+export function crossPose(phase, o = {}) {
+  const man = o.man ?? true, hold = o.hold ?? false, right = o.dir === 'right';
+  const a = _cp; a.set(P({}));
+  const set = (k, v) => { a[IDX[k]] = v; };
+  for (const s of ['l', 'r']) {
+    const T = XC[s];
+    set(s + 'HipAbd', loopSpline(T.abd, phase)); set(s + 'HipFlex', loopSpline(T.flex, phase));
+    set(s + 'Knee', loopSpline(T.knee, phase)); set(s + 'Ankle', Math.max(0, loopSpline(T.ankle, phase)));
+    set(s + 'Level', clamp(loopSpline(T.level, phase), 0, 1));
+  }
+  const c = Math.cos(Math.PI * 2 * phase);
+  // 体重は内側の足に乗り続け、骨盤は押す足と逆へ少し流れる。上体は円の内側へひねる
+  set('pelvisX', 0.02 * c); set('pelvisRoll', -2 * c); set('spineRoll', 2 * c);
+  set('spineYaw', 7); set('pelvisYaw', -2); set('headYaw', 10);
+  set('spinePitch', man ? 9 : 11); set('headPitch', -2);
+  set('lShFlex', 14); set('rShFlex', 22); set('lShAbd', 46); set('rShAbd', 40); set('lElbow', 18); set('rElbow', 26);
+  if (hold === 'man') { set('lShAbd', 58); set('lShFlex', 18); set('lElbow', 14); set('rShAbd', 28); set('rShFlex', 34); set('rElbow', 40); }
+  if (hold === 'woman') { set('rShAbd', 58); set('rShFlex', 18); set('rElbow', 14); set('lShAbd', 28); set('lShFlex', 34); set('lElbow', 40); }
+  if (!right) return a;
+  return mirrorPose(a);
+}
+
 // ---------------- 共通ポーズ ----------------
+// 空中: 腕を胸の前で交差させて締める（肩を内旋して前腕を胸に沿わせる）
 const FREE_BACK = (s, hf = -50, abd = 10) => leg(s, hf, abd, 8, 40, 0);
-const AIR = pose(leg('l', 4, -10, 10, 45, 0, 0), leg('r', 18, -14, 14, 45, 0, 0), arms(-18, 48, 118, -18, 48, 118), { spinePitch: 3, headPitch: 0 });
+const AIR = pose(leg('l', 4, -10, 10, 45, 0, 0), leg('r', 18, -14, 14, 45, 0, 0), arms(-6, 32, 98, -6, 28, 92, -40, -42), { spinePitch: 3, headPitch: 0 });
 const AIR_END = pose(leg('l', -22, 6, 18, 40, 0), leg('r', 8, -2, 10, 35, 0), arms(44, 22, 60, 38, 26, 66), { spinePitch: 5 });
 const LAND = pose(leg('r', 22, 2, 28), FREE_BACK('l', -52, 12), arms(88, 12, 6, 90, 8, 6), { spinePitch: 12, headPitch: 3 });
 const LAND_ABS = pose(leg('r', 42, 2, 52), FREE_BACK('l', -60, 14), arms(84, 14, 8, 86, 12, 8), { spinePitch: 16, headPitch: 4 });
@@ -256,8 +286,8 @@ function twist(o) {
     [0.55, pose(leg('l', 34, 0, 56), leg('r', 24, 6, 44), arms(30, 40, 40, 30, 40, 40), { spinePitch: 10 })],
     [0.95, pose(leg('l', 4, -3, 6, 40, 0), leg('r', 4, -3, 6, 40, 0), arms(22, 150, 10, 22, 150, 10), { spinePitch: 0, headPitch: -6 })],
     [1.25, pose(leg('l', 2, -4, 4, 45, 0), leg('r', 2, -4, 4, 45, 0), arms(14, 170, 6, 14, 170, 6), { spinePitch: 0 })],
-    [1.45, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-14, 52, 124, -14, 52, 124), { spinePitch: 2 })],
-    [1.9, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-14, 52, 124, -14, 52, 124), { spinePitch: 2 })],
+    [1.45, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-6, 32, 98, -6, 28, 92, -40, -42), { spinePitch: 2 })],
+    [1.9, pose(leg('l', 2, -6, 8, 45, 0), leg('r', 6, -8, 8, 45, 0), arms(-6, 32, 98, -6, 28, 92, -40, -42), { spinePitch: 2 })],
     [2.08, pose(leg('l', 2, 0, 6, 40, 0), leg('r', 8, 2, 6, 40, 0), arms(60, 20, 14, 60, 20, 14), { spinePitch: 6, headPitch: 10 })],
     [2.4, pose(leg('l', 6, 3, 20, 30, 0.3), leg('r', 6, 3, 20, 30, 0.3), arms(70, 25, 18, 70, 25, 18), { spinePitch: 8, headPitch: 8 })],
     [2.78, LAND], [2.95, LAND_ABS], [3.15, EXIT], [dur, EXIT_END],
@@ -555,5 +585,57 @@ export function sitPose(who, t, cheer) {
     const side = who === 'man' ? 'r' : 'l';
     a[IDX[side + 'ShAbd']] = 90 + 12 * wave; a[IDX[side + 'ShFlex']] = 14; a[IDX[side + 'Elbow']] = 78 + 12 * wave; a[IDX[side + 'ShRot']] = 0;
   }
+  return a;
+}
+
+// ---------- コーチ（靴で立つ・座る。スケートはしない）----------
+const COACH_STAND = pose(leg('l', 2, 5, 4), leg('r', 2, 5, 4), arms(10, 4, 12, 10, 4, 12), { spinePitch: 2 });
+const COACH_SIT = pose(leg('l', 88, 8, 90), leg('r', 88, 8, 90), arms(12, 30, 70, 12, 30, 70), { spinePitch: 8, headPitch: -4 });
+const COACH_BOARDS = pose(leg('l', 4, 4, 6), leg('r', 2, 6, 4), arms(18, 62, 80, 18, 62, 80), { spinePitch: 12, headPitch: -6 });
+// kind: 'stand' | 'sit' | 'boards'。talk: 0〜1（話している）。cheer: 喜ぶ（拍手）
+export function coachPose(kind, t, { talk = 0, cheer = false, point = 0 } = {}) {
+  const a = (kind === 'sit' ? COACH_SIT : kind === 'boards' ? COACH_BOARDS : COACH_STAND).slice();
+  const br = Math.sin(t * 1.7);
+  a[IDX.spinePitch] += 0.8 * br; a[IDX.headPitch] += 0.6 * br;
+  if (cheer) {
+    // 胸の前で拍手
+    const c = Math.abs(Math.sin(t * 9));
+    a[IDX.lShFlex] = a[IDX.rShFlex] = 58; a[IDX.lShAbd] = a[IDX.rShAbd] = 8 + 22 * c;
+    a[IDX.lShRot] = a[IDX.rShRot] = -30; a[IDX.lElbow] = a[IDX.rElbow] = 70;
+    a[IDX.headPitch] = -6;
+  } else if (talk > 0) {
+    // 右手で身ぶり、うなずき
+    const g = Math.sin(t * 4.3), g2 = Math.sin(t * 2.1);
+    a[IDX.rShFlex] = lerpN(a[IDX.rShFlex], 38 + 10 * g, talk); a[IDX.rShAbd] = lerpN(a[IDX.rShAbd], 18 + 8 * g2, talk);
+    a[IDX.rElbow] = lerpN(a[IDX.rElbow], 85 + 15 * g, talk); a[IDX.rShRot] = lerpN(a[IDX.rShRot], -25, talk);
+    a[IDX.headPitch] += 4 * Math.sin(t * 6.5) * talk; a[IDX.headYaw] += 6 * g2 * talk;
+    // 両手を少し開いて話す（作戦室で正面を向いて説明するとき）
+    a[IDX.lShFlex] = lerpN(a[IDX.lShFlex], 30 + 6 * g2, talk * 0.7); a[IDX.lElbow] = lerpN(a[IDX.lElbow], 70, talk * 0.7); a[IDX.lShRot] = lerpN(a[IDX.lShRot], -20, talk * 0.7);
+  }
+  if (point > 0) {
+    // 右手でボードを指す
+    const k = Math.min(1, point * 2);
+    a[IDX.rShAbd] = lerpN(a[IDX.rShAbd], 78, k); a[IDX.rShFlex] = lerpN(a[IDX.rShFlex], 22, k); a[IDX.rElbow] = lerpN(a[IDX.rElbow], 12, k); a[IDX.rShRot] = lerpN(a[IDX.rShRot], 0, k);
+    a[IDX.spineYaw] -= 10 * k;
+  }
+  return a;
+}
+const lerpN = (x, y, k) => x + (y - x) * k;
+
+// ---------- 演技のあとのお辞儀 ----------
+// u: お辞儀の深さ 0〜1。wave: 空いている手を振る 0〜1。男性は右手、女性は左手で相手と手をつなぐ
+const STAND_M = pose(leg('l', 4, 7, 7), leg('r', 4, 7, 7), arms(20, 8, 16, 30, 30, 30), { spinePitch: 2 });
+const STAND_W = pose(leg('l', 4, 5, 7), leg('r', 4, 5, 7), arms(30, 30, 30, 20, 8, 16), { spinePitch: 2 });
+export function bowPose(who, t, u = 0, wave = 0) {
+  const man = who === 'man', a = (man ? STAND_M : STAND_W).slice(), fr = man ? 'l' : 'r';
+  const set = (k, v) => { a[IDX[k]] = v; };
+  // お辞儀: 腰から前へ。女性は片足を後ろに引いて膝を曲げる
+  set('pelvisPitch', 26 * u); set('spinePitch', 2 + 30 * u); set('headPitch', 14 * u);
+  for (const s of ['l', 'r']) { set(s + 'HipFlex', 4 + 30 * u); set(s + 'Knee', 7 + 8 * u); }
+  if (!man) { set('lHipFlex', 4 - 16 * u); set('lKnee', 7 + 26 * u); set('lAnkle', 18 * u); set('rKnee', 7 + 24 * u); }
+  // 空いている手: 客席へ大きく広げる → お辞儀では胸の前へ → 手を振る
+  const wv = Math.sin(t * 7 + (man ? 0 : 1.3));
+  set(fr + 'ShAbd', 78 - 50 * u + 70 * wave + 10 * wave * wv); set(fr + 'ShFlex', 24 + 30 * u - 6 * wave);
+  set(fr + 'Elbow', 12 + 50 * u + 20 * wave * (wv > 0 ? 1 : 0.4));
   return a;
 }
