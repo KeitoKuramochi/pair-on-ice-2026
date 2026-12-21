@@ -14,29 +14,37 @@
 
 ## 準備（1 回だけ）
 
+Mac・Linux:
 ```bash
 cd pair-on-ice-2026
 python3 -m venv model/.venv
-model/.venv/bin/pip install -r model/requirements.txt     # uv があれば: uv venv model/.venv && uv pip install -p model/.venv -r model/requirements.txt
+model/.venv/bin/pip install -r model/requirements.txt
 model/.venv/bin/python model/setup.py
+```
+
+Windows（PowerShell。NVIDIA の GPU があるなら、先に https://pytorch.org の手順で CUDA 版の torch を入れる）:
+```powershell
+cd pair-on-ice-2026
+py -m venv model\.venv
+model\.venv\Scripts\pip install -r model\requirements.txt
+model\.venv\Scripts\python model\setup.py
 ```
 
 `setup.py` がやること：
 
-1. A の LoRA（約 216MB）を GitHub の Release [model-A](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/model-A) から落とす（`gh` でログインしていれば自動。だめなら Release のページから `A_lora.tgz` を落として `--lora-tgz <ファイル>` を付けて実行）
+1. A の LoRA（約 216MB）を GitHub の Release [model-A](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/model-A) から落とす（`gh` でログインしていれば自動。リポジトリが非公開のうちは `gh` が要る。だめなら Release のページから `A_lora.tgz` を落として `--lora-tgz <ファイル>` を付けて実行）
 2. 元のモデル `unsloth/gemma-3-4b-pt`（Gemma 3 4B と同じ重み、ログイン不要）を Hugging Face から落とし、文字の部分だけを取り出す
 3. どちらも `model/weights/` に置く（Git には入らない）
 
 ## 遊ぶ
 
 ```bash
-bash model/start.sh        # A（http://127.0.0.1:8771）とゲーム（http://localhost:8770/）を一度に起動
+model/.venv/bin/python model/start.py          # Mac・Linux（bash model/start.sh でも同じ）
+model\.venv\Scripts\python model\start.py      # Windows
 ```
 
-別々に起動するなら `model/.venv/bin/python model/serve.py` と `node demo/server.mjs`。
-ゲームのサーバーのログに「学習した A: つながった（mps）」と出れば OK。A が動いていなければ、前もって作った答えで動く。
-
-Windows：`model\.venv\Scripts\python model\serve.py` と `node demo\server.mjs` を別々の画面で起動する（Windows では試していない）。
+A（http://127.0.0.1:8771）とゲーム（http://localhost:8770/）が一度に起動する。ブラウザで http://localhost:8770/ を開く。止めるときは Ctrl+C。
+ゲームのサーバーのログに「学習した A: つながった（mps / cuda / cpu）」と出れば OK。A が動いていなければ、前もって作った答えで動く。
 
 ## しくみ
 

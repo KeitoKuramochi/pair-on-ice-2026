@@ -29,9 +29,19 @@ if not os.path.exists(os.path.join(LORA, "adapter_model.safetensors")):
     if not tgz:
         tgz = os.path.join(W, TGZ_NAME)
         if not os.path.exists(tgz):
-            print("LoRA を GitHub の Release から落とします（gh が要ります）…")
-            r = subprocess.run(["gh", "release", "download", TAG, "-R", REPO, "-p", TGZ_NAME, "-D", W])
-            if r.returncode:
+            print("LoRA を GitHub の Release から落とします…")
+            ok = False
+            if shutil.which("gh"):
+                ok = subprocess.run(["gh", "release", "download", TAG, "-R", REPO, "-p", TGZ_NAME, "-D", W]).returncode == 0
+            if not ok:  # 公開リポジトリなら gh なしで落とせる
+                import urllib.request
+                url = f"https://github.com/{REPO}/releases/download/{TAG}/{TGZ_NAME}"
+                print("gh なしで落とします:", url)
+                try:
+                    urllib.request.urlretrieve(url, tgz + ".part"); os.replace(tgz + ".part", tgz); ok = True
+                except Exception as e:
+                    print("  だめでした:", e)
+            if not ok:
                 sys.exit(f"落とせませんでした。https://github.com/{REPO}/releases/tag/{TAG} から {TGZ_NAME} を落として\n"
                          f"  python model/setup.py --lora-tgz <落としたファイル>\nを実行してください。")
     os.makedirs(LORA, exist_ok=True)
