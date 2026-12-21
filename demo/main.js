@@ -994,7 +994,7 @@ function qtePhase(el, stamina, id) {
 
 /* ============================ 見直す（リプレイ + AI ジャッジ席 + 質問タイム） ============================ */
 const rp = { mode: 'mine', idx: 0, paused: false, speed: 1, cam: 'broadcast', token: 0, playing: false, ended: false, tab: 'ask', eye: false, jtok: 0, cache: {}, gstats: { n: 0, hits: 0, points: 0 }, guessWait: null, landedIdx: -1 };
-function rchipTxt(row, res) { if (row.sp === 'nv') return '点にならない *'; if (row.sp === 'extra') return '採点されない'; return res.fall ? '転倒' : row.goe >= 3 ? '着氷◎' : row.goe >= 1 ? '着氷○' : row.goe === 0 ? '標準' : '乱れ △'; }
+function rchipTxt(row, res) { if (row.sp === 'nv') return '点にならない *'; if (row.sp === 'extra') return '採点されない'; return res.fall ? '転倒' : row.goe >= 3 ? '成功◎' : row.goe >= 1 ? '成功○' : row.goe === 0 ? '標準' : '乱れ △'; }
 function rchipCls(row, res) { if (row.sp && row.sp !== 'ok') return 'bad'; return res.fall ? 'bad' : row.goe >= 1 ? 'good' : row.goe === 0 ? '' : 'warn'; }
 const shortName = n => n.length > 8 ? n.slice(0, 7) + '…' : n;
 const rowOf = k => lastScores.rows[k] || { bv: lastRec[k].el.bv, goe: lastRec[k].result.goe, total: lastRec[k].result.total, fall: lastRec[k].result.fall };
@@ -1373,7 +1373,7 @@ function fakeRun(keep = false) {
   else if (h === 'builder') openBuilder();
   else if (h === 'watch') startWatch();
   else if (h === 'perform') { restoreSlots(); autoFill(true); program = slots.map(elById); startPerformance(); }
-  else if (h === 'replay') { fakeRun(); enterReplay(); }
+  else if (h === 'replay') { fakeRun(); coachGate().then(() => enterReplay()); }
   else if (h === 'bow') { fakeRun(); goto('perform'); S.setPair('player'); S.setCamera('broadcast'); S.reset(); skipToBow(true); }
   else if (h === 'judge') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'judge' }); }
   else if (h === 'cmp') { D0(); fakeRun(); enterReplay({ still: 1, tab: 'cmp', startAfter: true }); }
