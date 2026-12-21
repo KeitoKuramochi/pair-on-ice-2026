@@ -102,7 +102,7 @@ $('#btn-mute').onclick = () => { muted = !muted; A.mute(muted); $('#btn-mute').t
 /* ============================ タイトル ============================ */
 $('#btn-start').onclick = async () => {
   // 顔の写真は撮らない（YouCam もなし）。モデルの顔のまま役を選ぶ画面へ
-  await A.init(); A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); goto('role');
+  await A.init(); A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); S.setRole(role); openBuilder();   // 役をえらぶ画面は出さない（持ち上げる側・ペア名は既定のまま）
 };
 
 /* ============================ 学習ラボ（S5） ============================ */
@@ -168,7 +168,7 @@ $('#file').onchange = e => {
   img.src = url; e.target.value = '';
 };
 // 顔なし: 似顔絵などは貼らず、モデルの顔のまま進む
-$('#btn-noface').onclick = () => { A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); goto('role'); };
+$('#btn-noface').onclick = () => { A.play('click'); rawFace = finalFace = null; S.setFace(null); drawFaces(); S.setPair('player'); S.setCamera('broadcast'); S.setRole(role); openBuilder(); };
 
 async function beginReview() {
   enhFace = null;
@@ -209,7 +209,7 @@ function useFace() {
 function endReveal() {
   if (current !== 'reveal') return; clearTimeout(revealT);
   if (S.has('focusFace')) S.call('focusFace', false);
-  S.setCamera('broadcast'); goto('role');
+  S.setCamera('broadcast'); S.setRole(role); openBuilder();   // 役をえらぶ画面は出さない（持ち上げる側・ペア名は既定のまま）
 }
 $('#btn-rv').onclick = () => { A.play('click'); endReveal(); };
 
@@ -744,7 +744,7 @@ const TYPE_SOUND = { jump: 'jump', throw: 'jump', twist: 'jump', lift: 'jump', s
 addEventListener('keydown', e => { if (e.shiftKey && (e.key === 'S' || e.key === 's') && current === 'perform') { e.preventDefault(); skipToBow(); } });
 function onTap() { if (current !== 'perform' || paused) return; tapHandler?.(gnow()); }
 $('#s-perform').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; onTap(); });
-const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('title'), builder: () => goto('role'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
+const BACK = { kc: () => $('#kc-next').click(), reveal: () => endReveal(), camera: () => goto('title'), role: () => goto('title'), builder: () => goto('title'), result: () => goto('builder'), replay: () => showResult(), watch: () => $('#btn-skip').click() };
 addEventListener('keydown', e => {
   if (e.target.matches?.('input,select,textarea')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (current === 'perform') {
@@ -1243,7 +1243,7 @@ async function showResult() {
 async function fillSheet(token, sc, log, finalPcs, finalTotal, reasons, sum, factor, pcsTotal, dv) {
   goto('result'); rskip = false;
   const alive = () => token === resultToken && current === 'result';
-  $('#sheet-title').textContent = `${pairName}  ${role === 'lifter' ? '持ち上げる側' : '跳ぶ側'}`;
+  $('#sheet-title').textContent = pairName;
   const tb = $('#tbody'); tb.innerHTML = '';
   sc.rows.forEach((r, i) => {
     const el = log.elements[i]?.el || elById(r.id), res = log.elements[i]?.result || {};
