@@ -13,6 +13,7 @@
 **いま遊べるもの**：`git pull` して `cd demo && python3 -m http.server 8770` → http://localhost:8770/ 。サーバーも API キーもいらない。
 
 - 演技中の**実況**と、見直し画面の**コーチ（関西弁）**は、学習したモデル A の答え。前もって全部の組み合わせ（16 技 × 結果 4 種 × 何番目／タイミング）を A に答えさせ、[demo/model_A_lines.json](demo/model_A_lines.json) に入れてある
+- **声**：この PC で [VOICEVOX](https://voicevox.hiroshiba.jp/) を起動しておくと、実況（VOICEVOX:玄野武宏）とコーチ（VOICEVOX:白上虎太郎）の声になる。なければブラウザの声。
 - **ゲームの裏で A をその場で動かす**こともできる（質問タイムに A が答える・コーチをその場で生成）。準備は [model/README.md](model/README.md)（Python 3.11 以上と 8GB ほどのダウンロードが要る。準備のあとは `model/.venv/bin/python model/start.py`、Windows は `model\.venv\Scripts\python model\start.py`。12/21 に新しく clone した場所で準備から起動まで確認済み）
 - A の重み（LoRA）は GitHub の Release [model-A](https://github.com/KeitoKuramochi/pair-on-ice-2026/releases/tag/model-A) にある
 - コーチの答えにある点数の文は外した（A はよく数字を間違えるため。点数は画面にルールで出る）

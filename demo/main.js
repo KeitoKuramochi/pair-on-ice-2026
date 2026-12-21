@@ -79,7 +79,7 @@ function goto(name) {
   if (name !== 'watch') { wPaused = false; }
   $('#btn-voice').hidden = !['watch', 'perform', 'replay', 'builder'].includes(name);
   if (name === 'builder') roomSync();
-  if (name !== 'watch' && name !== 'perform') speechSynthesis?.cancel?.();
+  if (name !== 'watch' && name !== 'perform') stopVoice();
   if (name === 'camera') startCamera(); else if (name !== 'camera') stopCamera();
   if (name !== 'kc' && name !== 'result') S.call('kissAndCry', null, false);
   document.body.dataset.screen = name;
@@ -539,22 +539,38 @@ function landSound(r) {
   else if (r.success && (r.goe ?? 0) >= 2) setTimeout(() => A.play('applause', 0.7), 250);
   else if (r.success) setTimeout(() => A.play('applause', 0.35), 250);
 }
-const liveStart = (el, r, ctx) => (AI?.runtime?.local && AI.liveA) ? AI.liveA(el, r, ctx).catch(() => null) : null;
-let liveSeq = 0;
-async function liveShow(capId, p, el, r, ctx, alive) {
-  const seq = ++liveSeq;
-  const t = p ? await Promise.race([p, sleep(2000).then(() => null)]) : null;
-  if (seq !== liveSeq || !alive()) return;
+// 実況は、技の結果が決まった時点（着氷の約 1.5 秒前）に文と声を用意し、着氷で字幕と声を同時に出す
+// 文：この PC で A が動いていれば A がその場で作る（間に合わなければルールの実況）。声：VOICEVOX があれば前もって作る
+const cleanA = (t, ctx) => {
   let a = t ? String(t).trim() : '';
   if (a && ctx.index < ctx.total - 1) a = a.replace(/^最後の要素[、,]\s*/, '');   // A は途中の技でも「最後の要素」と言いがち
   if (a && !/[。！？!?]$/.test(a)) { const k = Math.max(a.lastIndexOf('。'), a.lastIndexOf('！'), a.lastIndexOf('？')); if (k > 0) a = a.slice(0, k + 1); }   // 途中で切れた文は落とす
-  caption(capId, a ? (a.length > 60 ? a.slice(0, 59) + '…' : a) : liveText(el, r, ctx), true);
+  return a.length > 60 ? a.slice(0, 59) + '…' : a;
+};
+function liveStart(el, r, ctx) {
+  const rule = liveText(el, r, ctx);
+  const aP = (AI?.runtime?.local && AI.liveA) ? AI.liveA(el, r, ctx).catch(() => null) : Promise.resolve(null);
+  return (async () => {
+    const text = cleanA(await Promise.race([aP, sleep(2600).then(() => null)]), ctx) || rule;
+    return { text, voice: prepVoice(text, 'live') };
+  })();
+}
+let liveSeq = 0;
+async function liveShow(capId, p, el, r, ctx, alive) {
+  const seq = ++liveSeq;
+  const x = await Promise.race([p, sleep(1500).then(() => null)]);
+  if (seq !== liveSeq || !alive()) return;
+  const text = x?.text || liveText(el, r, ctx);
+  caption(capId, text, false);
+  const url = x?.voice ? await Promise.race([x.voice, sleep(2000).then(() => null)]) : null;
+  if (seq !== liveSeq || !alive()) return;
+  if (url) playVoiceUrl(url); else speak(text);
 }
 let voiceOn = !save.voiceOff;   // 声は最初からオン（自分で切ったときだけオフ。古い save.voice は見ない）
 const voiceBtn = $('#btn-voice');
 const renderVoice = () => { voiceBtn.textContent = '声 ' + (voiceOn ? 'ON' : 'OFF'); voiceBtn.classList.toggle('on', voiceOn); };
 renderVoice();
-voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voiceOff = !voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else speechSynthesis?.cancel?.(); };
+voiceBtn.onclick = () => { voiceOn = !voiceOn; save.voiceOff = !voiceOn; persist(); renderVoice(); if (voiceOn) speak('実況の声、オンです'); else stopVoice(); };
 // 声は男性。実況とコーチで声を分ける（Mac: Reed・Eddy・Rocko、Windows: Ichiro・Keita）。無ければ日本語の声を低めにする
 const MALE = { live: ['Reed', 'Eddy', 'Otoya', 'Hattori', 'Ichiro', 'Keita', 'Rocko'], coach: ['Rocko', 'Eddy', 'Otoya', 'Hattori', 'Keita', 'Ichiro', 'Reed'] };
 const voiceFor = who => {
@@ -565,13 +581,45 @@ const voiceFor = who => {
 try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {}
 // コーチは長い説明を全部読まない：最初の 1〜2 文（60 字まで）だけ
 const shortSpeech = t => { const ss = String(t).split(/(?<=[。！？!?\n])/).map(x => x.trim()).filter(Boolean); let o = ''; for (const x of ss) { if (o && (o + x).length > 60) break; o += x; } return o || String(t).slice(0, 60); };
+// VOICEVOX がこの PC で動いていれば、その声で読む（実況：玄野武宏、コーチ：白上虎太郎）。なければブラウザの声
+var vvAudio = null, vvTok = 0;
+function stopVoice() { vvTok++; try { vvAudio?.pause(); } catch (e) {} vvAudio = null; try { speechSynthesis.cancel(); } catch (e) {} }
+async function speakVV(text, who) {
+  const tk = ++vvTok;
+  try { vvAudio?.pause(); } catch (e) {} vvAudio = null;
+  try {
+    const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, who }), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('tts ' + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    if (tk !== vvTok) { URL.revokeObjectURL(url); return true; }
+    const a = new Audio(url); a.volume = muted ? 0 : 1; a.onended = () => URL.revokeObjectURL(url);
+    vvAudio = a; await a.play(); return true;
+  } catch (e) { return tk !== vvTok; }
+}
+// 声を前もって作る（VOICEVOX がなければ null）
+function prepVoice(text, who) {
+  if (!voiceOn || navigator.webdriver || !AI?.runtime?.voicevox) return null;
+  return fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, who }), signal: AbortSignal.timeout(8000) })
+    .then(r => r.ok ? r.blob() : null).then(b => b ? URL.createObjectURL(b) : null).catch(() => null);
+}
+function playVoiceUrl(url) {
+  if (!voiceOn) return;
+  vvTok++; try { vvAudio?.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {}
+  const a = new Audio(url); a.volume = muted ? 0 : 1; vvAudio = a; a.play().catch(() => {});
+}
 function speak(t, who = 'live') {
-  if (!voiceOn || !('speechSynthesis' in window) || navigator.webdriver) return;   // 自動テストでは読み上げない（OS の音声は Chrome の消音が効かない）
+  if (!voiceOn || navigator.webdriver) return;   // 自動テストでは読み上げない
+  const text = who === 'coach' ? shortSpeech(t) : String(t);
+  if (AI?.runtime?.voicevox) { try { speechSynthesis.cancel(); } catch (e) {} speakVV(text, who).then(ok => { if (!ok) speakBrowser(text, who); }); return; }
+  speakBrowser(text, who);
+}
+function speakBrowser(text, who) {
+  if (!('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume();
-    const u = new SpeechSynthesisUtterance(who === 'coach' ? shortSpeech(t) : t); u.lang = 'ja-JP';
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP';
     const { v, male } = voiceFor(who); if (v) u.voice = v;
-    u.rate = who === 'coach' ? 1.05 : 1.15; u.pitch = male ? (who === 'coach' ? 0.9 : 1.0) : 0.6;
+    u.rate = who === 'coach' ? 1.05 : 1.15; u.pitch = male ? 1.1 : 0.9;
     speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -595,7 +643,7 @@ let watchHits = 0;
 function bucketOf(el, total) { return total < el.bv * 0.85 ? 0 : total <= el.bv * 1.05 ? 1 : 2; }
 
 async function startWatch() {
-  const id = ++runId; speechSynthesis?.cancel?.();
+  const id = ++runId; stopVoice();
   const cp = CPU(), prog = cp.ids.map(elById).filter(Boolean);
   const rng = mulberry(2026), grades = ['perfect', 'good', 'great', 'good', 'miss', 'great', 'perfect'];
   let st = 100;
@@ -745,7 +793,7 @@ function setCombo(n) { const c = $('#combo'); $('#combo-n').textContent = n; c.c
 let lastLog = null, lastRec = [], lastScores = null, progressed = true;
 
 async function startPerformance() {
-  const id = ++runId; speechSynthesis?.cancel?.();
+  const id = ++runId; stopVoice();
   paused = false; resuming = false; pausedTotal = 0; $('#pause').hidden = true;
   const log = { elements: [], beatErrorsMs: [], stops: 0 }, rec = [];
   let stamina = 100, tes = 0, combo = 0;
@@ -921,7 +969,7 @@ const shortName = n => n.length > 8 ? n.slice(0, 7) + '…' : n;
 const rowOf = k => lastScores.rows[k] || { bv: lastRec[k].el.bv, goe: lastRec[k].result.goe, total: lastRec[k].result.total, fall: lastRec[k].result.fall };
 
 function enterReplay(opt = {}) {
-  speechSynthesis?.cancel?.();
+  stopVoice();
   lastScores = lastScores || G.computeScores(lastLog);
   goto('replay'); S.setPair('player'); S.setCamera('broadcast'); S.setTimeScale(1); S.pause(false);
   rp.speed = 1; rp.cam = 'broadcast'; rp.paused = false; rp.mode = 'mine'; rp.cache = {}; rp.eye = false; rp.gstats = { n: 0, hits: 0, points: 0 }; rp.guessWait = null; rp.landedIdx = -1;
@@ -1145,7 +1193,7 @@ function adviceFor(sc, log) {
 
 async function showResult() {
   const token = ++resultToken; rskip = !!dbg.instant;
-  A.stopBGM(); A.stopGlide(); speechSynthesis?.cancel?.(); rp.token++; rp.jtok++;
+  A.stopBGM(); A.stopGlide(); stopVoice(); rp.token++; rp.jtok++;
   if (!lastLog) { openBuilder(); return; }
   const log = lastLog, sc = lastScores = G.computeScores(log);
   const alive = () => token === resultToken && (current === 'kc' || current === 'result');

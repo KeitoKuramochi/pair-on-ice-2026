@@ -20,6 +20,29 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 const LOCAL = (process.env.LOCAL_MODEL_URL || 'http://127.0.0.1:8771').replace(/\/$/, '');
 let localUp = null;   // 最後に確かめた結果（{device} か null）
+// ---------- VOICEVOX（この PC で動いていれば、実況とコーチの声に使う）----------
+// 実況：玄野武宏（ノーマル）、コーチ：白上虎太郎（ふつう）。クレジット表記「VOICEVOX:玄野武宏」「VOICEVOX:白上虎太郎」
+const VV = (process.env.VOICEVOX_URL || 'http://127.0.0.1:50021').replace(/\/$/, '');
+const VV_VOICE = { live: { id: 11, speed: 1.2 }, coach: { id: 12, speed: 1.15 } };
+let vvUp = false;
+async function checkVV() {
+  try { const r = await fetch(VV + '/version', { signal: AbortSignal.timeout(1200) }); vvUp = r.ok; } catch { vvUp = false; }
+  return vvUp;
+}
+const vvCache = new Map();
+async function tts(text, who) {
+  const v = VV_VOICE[who] || VV_VOICE.live, key = who + '|' + text;
+  if (vvCache.has(key)) return vvCache.get(key);
+  const q = await fetch(`${VV}/audio_query?speaker=${v.id}&text=${encodeURIComponent(text)}`, { method: 'POST', signal: AbortSignal.timeout(8000) });
+  if (!q.ok) throw new Error('audio_query ' + q.status);
+  const query = await q.json(); query.speedScale = v.speed; query.prePhonemeLength = 0.05; query.postPhonemeLength = 0.1;
+  const w = await fetch(`${VV}/synthesis?speaker=${v.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(query), signal: AbortSignal.timeout(15000) });
+  if (!w.ok) throw new Error('synthesis ' + w.status);
+  const buf = Buffer.from(await w.arrayBuffer());
+  if (vvCache.size > 300) vvCache.delete(vvCache.keys().next().value);
+  vvCache.set(key, buf); return buf;
+}
+
 async function checkLocal() {
   try { const r = await fetch(`${LOCAL}/health`, { signal: AbortSignal.timeout(1500) }); localUp = r.ok ? await r.json() : null; } catch { localUp = null; }
   return localUp;
@@ -73,7 +96,7 @@ async function handleApi(req, res, route) {
   const body = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8') || '{}');
   if (route === 'status') {
     const l = await checkLocal();
-    return json(res, 200, { local: !!l, device: l?.device || null, adaption: !!process.env.ADAPTION_API_KEY });
+    return json(res, 200, { local: !!l, device: l?.device || null, voicevox: await checkVV(), adaption: !!process.env.ADAPTION_API_KEY });
   }
   if (route === 'coach') {
     // 【コーチ】リプレイ の形（ゲームが作る）をそのまま A に渡す
@@ -177,6 +200,14 @@ http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/api/')) {
       if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
       const route = u.pathname.slice(5);
+      if (route === 'tts') {
+        const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}');
+        const text = String(body.text || '').slice(0, 160).trim();
+        if (!text) return json(res, 400, { error: 'no text' });
+        if (!vvUp && !(await checkVV())) return json(res, 503, { error: 'voicevox not running' });
+        try { const buf = await tts(text, body.who === 'coach' ? 'coach' : 'live'); res.writeHead(200, { 'Content-Type': 'audio/wav' }); return res.end(buf); }
+        catch (e) { vvUp = false; return json(res, 503, { error: 'voicevox failed' }); }
+      }
       if (route === 'youcam') {
         if (!need(res, 'YOUCAM_API_KEY')) return;
         const type = (req.headers['content-type'] || '').startsWith('image/png') ? 'image/png' : 'image/jpeg';

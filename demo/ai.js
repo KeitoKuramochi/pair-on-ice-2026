@@ -117,9 +117,10 @@ export const modelAReady = fetch(new URL('./model_A_lines.json', import.meta.url
   .then((r) => (r.ok ? r.json() : null)).then((j) => { modelA = j; return j; }).catch(() => null);
 
 // この PC で学習した A が動いているか（python model/serve.py ＋ node server.mjs）。動いていれば質問とコーチをその場で A に聞く
-export const runtime = { local: false, device: null };
+export const runtime = { local: false, device: null, voicevox: false };
 export const runtimeReady = api('/api/status', {}, { timeout: 2500 }).then((j) => {
   if (j && j.local) { runtime.local = true; runtime.device = j.device; }
+  if (j && j.voicevox) runtime.voicevox = true;
   return runtime;
 });
 
