@@ -72,6 +72,9 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   const s = target / h0;
   model.scale.setScalar(s);
   model.updateMatrixWorld(true);
+  // 足首から刃の下までの高さ（keepLen のとき、刃の高さを骨組みに合わせるのに使う）
+  let ankleH = 0;
+  if (opt.keepLen && bones.foot_l) ankleH = bones.foot_l.getWorldPosition(new THREE.Vector3()).y - new THREE.Box3().setFromObject(model, true).min.y;
 
   // ---- 材質: 衣装の色を付け直す ----
   const mats = sk.mats;
@@ -113,7 +116,7 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
   const map = mapFor(sk).filter((e) => bones[e.bone]);
   // 骨の長さを骨組みに合わせる（関節の位置をそろえて、刃の位置や手のつなぎがずれないように）
   for (const e of map) {
-    if (!e.len || !e.child || !bones[e.child]) continue;
+    if (!e.len || !e.child || !bones[e.child] || opt.keepLen) continue;   // keepLen: モデル自身の骨の長さのまま（伸ばすと関節が腕や脚の途中にずれる）
     const c = bones[e.child];
     const cur = c.position.length();
     if (cur > 1e-6) c.position.multiplyScalar((e.len * cfg.scale / s) / cur);
@@ -194,6 +197,14 @@ export function attachBody(sk, tmpl, scene, opt = {}) {
     model.getWorldPosition(_v2).add(_p);
     model.position.copy(model.parent.worldToLocal(_v2));
     model.updateMatrixWorld(true);
+    if (ankleH && sk.bladeTips) {
+      // 脚の長さが骨組みと違うので、低い方の刃の高さを骨組みの刃に合わせる
+      const pb = Math.min(sk.bladeTips('l', _v).y, sk.bladeTips('r', _v).y);
+      const mb = Math.min(bones.foot_l.getWorldPosition(_v).y, bones.foot_r.getWorldPosition(_v).y) - ankleH;
+      model.getWorldPosition(_v2); _v2.y += pb - mb;
+      model.position.copy(model.parent.worldToLocal(_v2));
+      model.updateMatrixWorld(true);
+    }
     if (sk.faceTick) sk.faceTick();
   };
   return sk.body;

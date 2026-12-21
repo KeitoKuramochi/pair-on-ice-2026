@@ -11,7 +11,7 @@ import { createRoom } from './scene/room.js';
 import { createLessonRink } from './scene/lessonrink.js';
 import { loadBodies, attachBody, AI_COACH, AI_SKATERS } from './scene/body.js';
 // Tripo の選手（?skaters=ai）: 靴・刃・スカートはモデル自身のものを使う
-const AI_SK_OPT = { man: { hideFeet: true, keepMaterials: true, noPhoto: true, matte: true, bright: 1.45 }, woman: { hideFeet: true, keepMaterials: true, noPhoto: true, hideSkirt: true, matte: true, bright: 1.15 } };
+const AI_SK_OPT = { man: { hideFeet: true, keepMaterials: true, noPhoto: true, matte: true, bright: 1.45, keepLen: true }, woman: { hideFeet: true, keepMaterials: true, noPhoto: true, hideSkirt: true, matte: true, bright: 1.15, keepLen: true } };
 import { createJudge } from './scene/judge.js';
 import { St, strokePose, crossPose, makeElement, readyPose, sitPose, bumpWin, hold, coachPose, bowPose } from './scene/choreo.js';
 import { createPlush } from './scene/plush.js';

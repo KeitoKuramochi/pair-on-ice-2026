@@ -71,8 +71,11 @@ sh = Vector((tw * SHF, 0, armpit + 0.07 + SHZ))
 up = [c for c in cen if c[0] > armpit - 0.12]; lo = [c for c in cen if tip.z + 0.22 < c[0] < tip.z + 0.30]
 pu = Vector((sum(c[1] for c in up)/len(up), 0, sum(c[0] for c in up)/len(up))); pl = Vector((sum(c[1] for c in lo)/len(lo), 0, sum(c[0] for c in lo)/len(lo)))
 dirv = (pl - pu).normalized()
-wr = Vector((tip.x, 0, tip.z)) - dirv * 0.12
-el = sh + (wr - sh) * 0.5
+ANAT = bool(os.environ.get('ANAT'))
+if ANAT:   # 選手: 体の比率から肩を決める（肩の外側から 5 cm 内側、高さは身長の 79.4%）
+    shz = 1.405; sh = Vector((halfw(shz, 0.006, xmax=0.25) - 0.05, 0, shz))
+wr = Vector((tip.x, 0, tip.z)) - dirv * (0.18 if ANAT else 0.12)
+el = sh + (wr - sh) * (0.535 if ANAT else 0.5)
 za = sh.z; X = tip.x
 print('sh', tuple(round(c,3) for c in sh), 'el', tuple(round(c,3) for c in el), 'wr', tuple(round(c,3) for c in wr))
 # 股: 中央 (|x|<0.012) に頂点がない最上の高さ
@@ -106,7 +109,7 @@ def B(n, h, t, p=None, conn=False):
     b = eb.new(n); b.head = Vector(h); b.tail = Vector(t)
     if p: b.parent = eb[p]; b.use_connect = conn
     return b
-pz = cz + 0.085   # 股関節の高さ（股の少し上）
+pz = 0.865 if ANAT else cz + 0.085   # 股関節の高さ（選手: 腰の一番広いところ。太ももが膝近くまで接していて股からは測れない）
 B('Root', (0, 0, 0), (0, 0, 0.1))
 yp = cy_at(pz)
 B('pelvis', (0, yp, pz), (0, yp, pz + 0.08), 'Root')
@@ -126,10 +129,10 @@ for sg, k in (('l', 1), ('r', -1)):
     hm = wr + dirv * 0.08
     B('hand_' + sg, (k * wr.x, ya, wr.z), (k * hm.x, ya, hm.z), 'lowerarm_' + sg, True)
     B('middle_01_' + sg, (k * hm.x, ya, hm.z), (k * tip.x, ya, tip.z + 0.005), 'hand_' + sg, True)
-    az = 0.075; kz = az + (pz - az) * 0.52
+    az, kz = (0.165, 0.52) if ANAT else (0.075, 0.075 + (pz - 0.075) * 0.52)   # 選手: 足首は靴の中、膝は脚の一番細いところ
     B('thigh_' + sg, (k * lx, cy_at(pz, k * lx), pz), (k * lx, cy_at(kz, k * lx) - 0.01, kz), 'pelvis')
     B('calf_' + sg, (k * lx, cy_at(kz, k * lx) - 0.01, kz), (k * lx, heel - 0.04, az), 'thigh_' + sg, True)
-    B('foot_' + sg, (k * lx, heel - 0.04, az), (k * lx, toe + 0.07, 0.02), 'calf_' + sg, True)
+    B('foot_' + sg, (k * lx, heel - 0.04, az), (k * lx, toe + 0.07, 0.04 if ANAT else 0.02), 'calf_' + sg, True)
     B('ball_' + sg, (k * lx, toe + 0.07, 0.02), (k * lx, toe, 0.02), 'foot_' + sg, True)
 bpy.ops.object.mode_set(mode='OBJECT')
 # ---- 減らす ----
