@@ -853,14 +853,14 @@ async function startPerformance() {
     const result = G.resolveElement(el, { grade, stamina });
     const seed = (Math.random() * 1e9) | 0;
     stamina = clamp(result.staminaAfter ?? (stamina - el.stamina), 0, 100);
-    log.elements.push({ el, result }); rec.push({ type: el.type, el, result, seed, grade }); notesBook().learn(el.type);
+    const rr = { type: el.type, el, result, seed, grade }; log.elements.push({ el, result }); rec.push(rr); notesBook().learn(el.type);
     if (result.fall) log.stops++;
     A.play(TYPE_SOUND[el.type] || 'jump'); setStamina(stamina);
     caption('cap-p', el.name + '！');
     const pctx = { index: i, total: program.length, stamina, combo }, plive = liveStart(el, result, pctx);
     const anim = S.playElement(el.type, { success: result.success, fall: result.fall, seed });
     let landed = false;
-    const land = () => { if (landed) return; landed = true; landSound(result); liveShow('cap-p', plive, el, result, pctx, () => id === runId); if (result.fall) { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } };
+    const land = () => { if (landed) return; landed = true; landSound(result); liveShow('cap-p', plive, el, result, pctx, () => id === runId).finally(() => prepCoach(rr)); if (result.fall) { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } };
     const early = (el.type === 'spin' || el.type === 'step') ? 0 : 1500;
     if (early) setTimeout(() => { if (id === runId) land(); }, early);
     await (anim || sleep(2300)); if (id !== runId) return; land();
@@ -878,6 +878,7 @@ async function startPerformance() {
   A.stopBGM(); A.stopGlide(); hideCap('cap-p'); forceResume();
   await bowScene(id); if (id !== runId) { fadeTo(0, 300); return; }
   lastLog = log; lastRec = rec; progressed = false; lastScores = G.computeScores(log);
+  await coachGate(); if (id !== runId) return;
   enterReplay(); fadeTo(0, 800);
 }
 
@@ -1040,17 +1041,39 @@ function rpSetCur(k) {
 function coachHtml(r) {
   const live = !!AI?.runtime?.local;
   let t = null; if (!live) try { t = AI?.coachLine?.(r.el, r.result, r.grade || 'good'); } catch (e) {}
+  // 演技中に A が作って直しておいたコメントがあれば、そのまま出す（「考え中」は出さない）
+  if (live && coachReady.has(r)) { t = coachReady.get(r); return t ? `<p class="coach"><span class="cwho">コーチ</span><span class="ct">${escH(t)}</span></p>` : ''; }
   if (live) coachLiveFor(r);
   if (!t && !live) return '';
   return `<p class="coach"><span class="cwho">コーチ${live ? '（考え中…）' : ''}</span><span class="ct">${escH(t || '')}</span></p>`;
 }
 const escH = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const coachCache = new Map();
+const coachCache = new Map(), coachReady = new Map();
+// 技ごとのコーチのコメントを裏で A に作らせ、ルールで直してから取っておく（見直しに入る前にそろえる）
+function prepCoach(r) {
+  if (!AI?.runtime?.local || !r) return null;
+  let p = coachCache.get(r);
+  if (!p) {
+    p = AI.coachLive(r.el, r.result, r.grade || 'good').catch(() => null)
+      .then(t => AI.fixCoach(t, r.el, r.result, r.grade || 'good'))
+      .then(t => { coachReady.set(r, t); return t; });
+    coachCache.set(r, p);
+  }
+  return p;
+}
+// 見直しに入る前に全部の技のコメントがそろうのを待つ（待つ間は進み具合を出す。最長 90 秒）
+async function coachGate(alive) {
+  if (!AI?.runtime?.local || !lastRec.length) return;
+  const ps = lastRec.map(prepCoach);
+  if (lastRec.every(r => coachReady.has(r))) return;
+  const ov = mk('div', 'coachwait', ''); document.body.append(ov);
+  const upd = () => { ov.innerHTML = `<b>コーチがコメントを準備中…</b><span>${lastRec.filter(r => coachReady.has(r)).length} / ${lastRec.length}</span>`; };
+  upd(); const iv = setInterval(upd, 300);
+  await Promise.race([Promise.all(ps), sleep(90000)]);
+  clearInterval(iv); ov.remove();
+}
 async function coachLiveFor(r) {
-  const key = r;
-  let p = coachCache.get(key);
-  if (!p) { p = AI.coachLive(r.el, r.result, r.grade || 'good').catch(() => null); coachCache.set(key, p); }
-  const t = await p;
+  const t = await prepCoach(r);
   if (lastRec[rp.idx] !== r || current !== 'replay') return;
   const box = $('#rp-watch .coach'); if (!box) return;
   box.querySelector('.cwho').textContent = 'コーチ';

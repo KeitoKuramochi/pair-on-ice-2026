@@ -138,6 +138,42 @@ export async function coachLive(el, result, grade = 'good') {
   return j && j.text && j.text.length >= 8 ? j.text : null;
 }
 
+// A のコーチの文をルールで直す: 結果（転倒・成功）と食い違う文、でっち上げの決まり・数字の文を外し、
+// 冒頭の結果の一言はルールで書く。残りが空ならルールの助言で埋める
+const COACH_TIP = {
+  fall: 'リズムを落ち着けて、入りのタイミングを合わせていこか。',
+  wobble: '最後の姿勢をもう少しこらえたら、点が伸びるで。',
+  good: 'この調子で、入りと出をもっときれいに見せていこ。',
+  perfect: 'この感じを忘れんように、次もいこか。',
+};
+export function fixCoach(text, el, result, grade = 'good') {
+  const goe = Math.round(result.goe ?? 0);
+  const kind = result.fall ? 'fall' : goe < 0 ? 'wobble' : goe >= 3 ? 'perfect' : 'good', bad = kind === 'fall' || kind === 'wobble';
+  const lands = /ジャンプ|トウ|ループ|サルコウ|アクセル|ルッツ|フリップ|ツイスト|スロー/.test(el.name);  // 着氷のある技
+  const head = kind === 'fall' ? `${el.name}、転倒やったな。`
+    : kind === 'wobble' ? `${el.name}、${lands ? '着氷が' : '少し'}乱れたな。`
+    : kind === 'perfect' ? `${el.name}、ええ出来や！`
+    : `${el.name}、成功や。`;
+  const NM = '\u0001';   // 技の名前の中の空白で切らないように、いったん記号にしておく
+  const parts = String(text || '').split(el.name).join(NM).split(/(?<=[。！？!?])|\s+/).map(x => x && x.trim().split(NM).join(el.name)).filter(Boolean);
+  const keep = [];
+  for (let x of parts) {
+    if (x.length < 6) continue;
+    if (!/[。！？!?]$/.test(x)) { if (/[でやわなねんよみぞさ]$/.test(x)) x += '。'; else continue; }   // 途中で切れた文は外す
+    const body = x.split(el.name).join('').split(el.id).join('');
+    if (/着氷|転倒|転ん|こけ|成功|失敗|乱れ|決ま(った|りや)|おしい|惜しい|ナイス|完璧|満点/.test(body)) continue; // 結果の言いかえは冒頭に任せる（食い違いを防ぐ）
+    if (bad && /ええ|いい|最高|すごい|見事/.test(body)) continue;                                  // 失敗のときのほめ言葉
+    if (!lands && /着氷|跳/.test(body)) continue;
+    if (/ボタン|画面|タップ/.test(body)) continue;                                                // ゲームの操作の話
+    if (/[「『]/.test(body) && /決まり|ルール|規定|以上|まで|平均|最大/.test(body)) continue;      // でっち上げの決まり
+    if (/[0-9０-９]/.test(body)) continue;                                                        // 点・数字はルールの画面に任せる
+    if (keep.includes(x)) continue;
+    keep.push(x); if (keep.join('').length > 60) break;
+  }
+  if (!keep.length) keep.push(COACH_TIP[kind] || COACH_TIP.good);
+  return head + ' ' + keep.slice(0, 2).join(' ');
+}
+
 // 演技中の実況を、その場で A に 1 行作らせる（この PC で動いているときだけ）。だめなら null
 export async function liveA(el, result, ctx = {}) {
   if (!runtime.local) return null;
